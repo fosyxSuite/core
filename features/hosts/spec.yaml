@@ -1,0 +1,196 @@
+entities:
+  Host:
+    table: hosts
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: Name, col: naam, type: string, sql: "VARCHAR(100) NOT NULL"}
+      - {name: Label, col: label, type: string, sql: "VARCHAR(50) NOT NULL DEFAULT ''"}
+      - {name: Node, col: node, type: string, sql: "VARCHAR(100) NOT NULL DEFAULT ''"}
+      - {name: Address, col: adres, type: string, sql: "VARCHAR(300) NOT NULL"}
+      - {name: TokenID, col: token_id, type: string, sql: "VARCHAR(200) NOT NULL"}
+      - {name: TokenSecretEnc, col: token_secret_enc, type: string, sql: "TEXT NOT NULL"}
+      - {name: Status, col: status, type: string, sql: "VARCHAR(20) NOT NULL"}
+      - {name: SnapshotJSON, col: snapshot, type: string, sql: "TEXT NOT NULL DEFAULT ''"}
+      - {name: SelfSigned, col: zelfondertekend, type: bool, sql: "BOOLEAN NOT NULL DEFAULT FALSE"}
+      - {name: LastSeenAt, col: last_seen_at, type: time.Time}
+      - {name: CreatedAt, col: created_at, type: time.Time}
+    ops: [list, get, create, update, delete]
+errors:
+  ErrValidation: {status: 400, msg: "validation failed"}
+  ErrTokenInvalid: {status: 422, msg: "token_ongeldig: Het API-token is ongeldig of heeft onvoldoende rechten. Controleer het token-ID en het geheim."}
+  ErrHostUnreachable: {status: 502, msg: "host_onbereikbaar: De Proxmox-host is niet bereikbaar. Controleer het adres en of de host aanstaat."}
+  ErrHostNotFound: {status: 502, msg: "host_niet_gevonden: De hostnaam is niet te vinden."}
+  ErrNoConnection: {status: 502, msg: "geen_verbinding: Geen verbinding met de host (poort dicht of host uit)."}
+  ErrCertUntrusted: {status: 502, msg: "certificaat_onbetrouwbaar: Het certificaat van de host wordt niet vertrouwd."}
+  ErrTokenNoRights: {status: 422, msg: "token_geen_rechten: Het token heeft geen rechten: geef de rol PVEAuditor (of hoger) op / of zet privilege separation uit."}
+  ErrProxmoxStatus: {status: 502, msg: "proxmox_status: Proxmox gaf een onverwachte status."}
+  ErrMaxOneHost: {status: 409, msg: "max_een_host: Er is al een host geregistreerd; meerdere hosts volgen later."}
+  ErrHostInUse: {status: 409, msg: "host_in_gebruik: De host draait nog applicaties."}
+  ErrNoKey: {status: 500, msg: "geen_sleutel: De encryptiesleutel voor tokens ontbreekt op de server (HOSTS_TOKEN_KEY)."}
+  ErrTemplateRights: {status: 502, msg: "token_rechten: Het API-token is ongeldig of mag geen templates ophalen of downloaden. Geef het token het recht Datastore.AllocateTemplate op de datastore en probeer het opnieuw."}
+  ErrProxmoxFailed: {status: 502, msg: "proxmox_fout: Proxmox gaf een onverwacht antwoord op de templatevraag. Probeer het later opnieuw."}
+endpoints:
+  - method: POST
+    path: /api/v1/hosts
+    action: CreateHost
+    auth: [admin]
+    body: HostInput
+    returns: HostView
+    status: 201
+    errors: [ErrValidation, ErrTokenInvalid, ErrHostUnreachable, ErrHostNotFound, ErrNoConnection, ErrCertUntrusted, ErrProxmoxStatus, ErrNoKey]
+    doc: |
+      Registreert een Proxmox-host, alleen admin. Er mogen meerdere hosts naast elkaar bestaan. Stappen:
+      (1) rt, err := needRuntime(ctx); fout teruggeven. Is len(rt.Key) == 0: return HostView{}, ErrNoKey.
+      (2) existing, err := env.Store.ListHost(ctx, 1000, 0); fields := ValidateNewHost(req.Body, existing). Is de enige
+      fout een lege naam (strings.TrimSpace(req.Body.Naam) == "" en len(fields) == 1 en fields["naam"] gezet), ga door:
+      de naam wordt de node (NameForStore). Elke andere fout: return HostView{}, FieldError{Fields: fields} vóór elke
+      adapter-aanroep.
+      (3) conn := connFromInput(req.Body): Address (NormalizeAddress), TokenID, TokenSecret en SkipTLSVerify =
+      req.Body.ZelfondertekendAccepteren (pas connFromInput in actions.go hiervoor aan). cctx met CheckTimeout. Nodes via
+      listNodesFor: een 403 (ErrTokenForbidden) geeft nodes nil zonder fout; elke andere fout wordt MapProbeError(err)
+      (logic_errors.go) en teruggegeven: ErrTokenInvalid, of een ConnError (host_niet_gevonden, geen_verbinding,
+      certificaat_onbetrouwbaar, proxmox_status), of ErrHostUnreachable. node, msg := ResolveNode(nodes, req.Body.Node);
+      msg != "" => FieldError{Fields: {"node": msg}}. conn.Node = node.
+      (4) snap, forbidden, err := probeDetail(cctx, rt.Adapter, conn) (probe.go). Bij err: teruggeven; dan wordt NIETS
+      opgeslagen. forbidden (403 of lege nodelijst) is GEEN fout: snap is dan leeg en de host wordt wel opgeslagen, zodat
+      hostperms de rechten kan herstellen.
+      (5) nonce, err := NewNonce(); enc, err := EncryptSecret(rt.Key, conn.TokenSecret, nonce).
+      (6) name, msg := NameForStore(req.Body, node, existing). msg != "" => FieldError{Fields: {"naam": msg}} en niets
+      opslaan (lege naam én lege node: "is verplicht"; node-naam > 100: "is te lang (maximaal 100 tekens)"; node-naam
+      bestaat al, hoofdletterongevoelig: "bestaat al"). h := ApplyLive(Host{Name: name, Label, Node: node, Address: conn.Address, TokenID: conn.TokenID, TokenSecretEnc: enc,
+      SelfSigned: conn.SkipTLSVerify, CreatedAt: env.Now()}, snap, env.Now()); env.Store.CreateHost(ctx, &h);
+      return ToHostViewFull(h), nil. connFor (runtime.go) zet voortaan conn.SkipTLSVerify = h.SelfSigned, zodat latere
+      verbindingen zonder certificaatcontrole gaan. Log of toon het token_secret NOOIT; geef nooit een url.Error door.
+  - method: POST
+    path: /api/v1/hosts/check
+    action: CheckHostConnection
+    auth: [admin]
+    body: HostInput
+    returns: HostCheckResult
+    status: 200
+    errors: [ErrValidation, ErrTokenInvalid, ErrTokenNoRights, ErrHostUnreachable, ErrHostNotFound, ErrNoConnection, ErrCertUntrusted, ErrProxmoxStatus]
+    doc: |
+      Test de verbinding zonder iets op te slaan (knop 'Verbinding testen'), alleen admin. Stappen: (1) rt, err := needRuntime(ctx).
+      (2) fields := ValidateHostInput(req.Body); is de naam leeg, delete(fields, "naam") — check eist geen naam (het
+      formulier kent die pas na de node). Een te lange naam blijft een fout. len(fields) > 0 => FieldError{Fields: fields}.
+      De adresmelding bevat het woord "naam" niet. (3) conn := connFromInput(req.Body)
+      (incl. SkipTLSVerify); cctx met CheckTimeout. node, nodes, err := pickNode(...) (listNodesFor geeft bij andere fouten dan
+      403 MapProbeError(err)); fout teruggeven. conn.Node = node. (4) _, forbidden, err := probeDetail(cctx, rt.Adapter, conn);
+      err teruggeven; forbidden (403 of lege nodelijst) => return HostCheckResult{}, ErrTokenNoRights (422 token_geen_rechten).
+      401 is ErrTokenInvalid (422 token_ongeldig). (5) return HostCheckResult{Status: "ok", Node: node, Nodes: nodes (nooit
+      nil)}, nil. Geen opslag. Het token_secret komt nooit in een antwoord, foutmelding of log.
+  - method: GET
+    path: /api/v1/hosts
+    action: ListHosts
+    auth: [admin]
+    returns: "[]HostView"
+    errors: []
+    doc: |
+      Geeft alle geregistreerde hosts (op ID, maximaal 100), alleen admin. hs, err := env.Store.ListHost(ctx, 100, 0); fout
+      teruggeven. Zet elke Host om met ToHostViewFull (inclusief label, node en capaciteit uit de laatst bekende gegevens); het
+      resultaat is nooit nil. Geen verbinding met Proxmox.
+  - method: GET
+    path: /api/v1/hosts/overview
+    action: GetHostOverview
+    auth: [admin]
+    returns: HostOverview
+    errors: [ErrNoKey]
+    doc: |
+      Overzicht van alle hosts met live status, alleen admin. Stappen: (1) rt, err := needRuntime(ctx); hs, err :=
+      env.Store.ListHost(ctx, 100, 0). (2) Ververs elke host: per host in een eigen goroutine (sync.WaitGroup, resultaat op
+      eigen index): conn, err := connFor(rt, h); bij fout van connFor geldt de host als offline; cctx met CheckTimeout;
+      snap, err := rt.Adapter.Capacity(cctx, conn). Succes: h = ApplyLive(h, snap, env.Now()); errors.Is(err, ErrTokenForbidden):
+      h ongewijzigd; andere fout: h = MarkOffline(h) (laatst bekende gegevens en laatst_gezien blijven). (3) Daarna
+      SEQUENTIEEL env.Store.UpdateHost voor elke gewijzigde host; fout teruggeven. (4) views := ToHostViewFull per host;
+      return BuildOverview(views), nil. Een onbereikbare host is GEEN fout. Zonder hosts: lege Hosts-lijst, nooit nil.
+  - method: GET
+    path: /api/v1/hosts/{id}
+    action: GetHost
+    auth: [admin]
+    params: {id: int64}
+    returns: HostDetail
+    errors: [ErrNotFound, ErrNoKey]
+    doc: |
+      Geeft status en capaciteit van host {id}, alleen admin. Stappen: (1) h, err := env.Store.GetHost(ctx, req.ID); fout
+      teruggeven (ErrNotFound). (2) rt, err := needRuntime(ctx); conn, err := connFor(rt, h) (runtime.go, ontsleutelt het token en
+      zet conn.Node = h.Node; fout teruggeven). (3) cctx met context.WithTimeout(ctx, CheckTimeout); snap, err := rt.Adapter.Capacity(cctx, conn).
+      Bij succes h = ApplyLive(h, snap, env.Now()); bij errors.Is(err, ErrTokenForbidden) blijft h ongewijzigd (NIET offline); bij
+      elke andere fout h = MarkOffline(h). (4) env.Store.UpdateHost(ctx, &h); fout teruggeven. (5) d := ToDetail(h);
+      d.HostView = ToHostViewFull(h); return d, nil. Een onbereikbare host is GEEN fout: status "offline". Token nooit loggen.
+  - method: GET
+    path: /api/v1/hosts/{id}/history
+    action: GetHostHistory
+    auth: [admin]
+    params: {id: int64}
+    returns: HostHistory
+    errors: [ErrNotFound, ErrNoKey]
+    doc: |
+      Verloop van het laatste uur (CPU, geheugen en schijf in procenten, per minuut) van host {id}, alleen admin. Stappen:
+      (1) h, err := env.Store.GetHost (ErrNotFound); rt, err := needRuntime(ctx); conn, err := connFor(rt, h).
+      (2) ha, ok := rt.Adapter.(HistoryAdapter); !ok => return HostHistory{Status: h.Status, Punten: []HistoryPoint{}}, nil.
+      (3) cctx met CheckTimeout; pts, err := ha.History(cctx, conn). errors.Is(err, ErrTokenForbidden): return HostHistory{Status:
+      h.Status, Punten: []HistoryPoint{}}, nil. Andere fout: h = MarkOffline(h); env.Store.UpdateHost(ctx, &h); return
+      HostHistory{Status: StatusOffline, Punten: []HistoryPoint{}}, nil (geen 5xx). (4) Succes: return HostHistory{Status:
+      StatusOnline, Punten: pts (nooit nil)}, nil.
+  - method: DELETE
+    path: /api/v1/hosts/{id}
+    action: DeleteHost
+    auth: [admin]
+    params: {id: int64}
+    status: 204
+    errors: [ErrNotFound, ErrHostInUse]
+    doc: |
+      Verwijdert host {id} met het opgeslagen (versleutelde) token, alleen admin. Stappen: (1) _, err := env.Store.GetHost(ctx,
+      req.ID); fout teruggeven (ErrNotFound). (2) rt, err := needRuntime(ctx); is rt.InUse != nil: apps, err := rt.InUse(ctx,
+      req.ID); fout teruggeven; len(apps) > 0 => return InUseError{Apps: apps} (409 host_in_gebruik; de host blijft bestaan).
+      (3) return env.Store.DeleteHost(ctx, req.ID). Roep de adapter NIET aan: de containers op de Proxmox-host blijven ongemoeid.
+  - method: GET
+    path: /api/v1/hosts/{id}/containers
+    action: ListContainers
+    auth: [admin]
+    params: {id: int64}
+    returns: "[]Container"
+    errors: [ErrNotFound, ErrHostUnreachable, ErrNoKey]
+    doc: |
+      Geeft de containers van host {id}, alleen admin. h, err := env.Store.GetHost; rt, err := needRuntime(ctx);
+      conn, err := connFor(rt, h) (conn.Node = h.Node). cctx met CheckTimeout; cs, err := rt.Adapter.Containers(cctx, conn). Bij een fout:
+      h = MarkOffline(h); env.Store.UpdateHost(ctx, &h) en return nil, ErrHostUnreachable. Anders return NormalizeContainers(cs), nil
+      (lege lijst als er geen containers zijn, nooit nil).
+  - method: GET
+    path: /api/v1/hosts/{id}/templates
+    action: ListTemplates
+    auth: [admin]
+    params: {id: int64}
+    query: {q: string}
+    returns: "[]TemplateInfo"
+    errors: [ErrNotFound, ErrNoKey, ErrHostUnreachable, ErrTemplateRights, ErrProxmoxFailed]
+    doc: |
+      Zoekt de beschikbare LXC-templates (Proxmox-catalogus aplinfo) van host {id}, alleen admin. Stappen: (1) h, err :=
+      env.Store.GetHost(ctx, req.ID); fout teruggeven (ErrNotFound). (2) rt, err := needRuntime(ctx); conn, err := connFor(rt, h)
+      (ErrNoKey); fouten teruggeven. (3) cctx, cancel := context.WithTimeout(ctx, TemplateTimeout); defer cancel();
+      apps, err := rt.Adapter.Appliances(cctx, conn); bij een fout return nil, TemplateProxmoxError(err). (4) return
+      FilterTemplates(CleanAppliances(apps), req.Q), nil: hoofdletterongevoelig op de naam, lege q geeft alles, nooit nil.
+      Geen database-update. Het token_secret komt nooit in een antwoord, foutmelding of log.
+  - method: POST
+    path: /api/v1/hosts/{id}/templates/download
+    action: DownloadTemplate
+    auth: [admin]
+    params: {id: int64}
+    body: TemplateDownloadInput
+    returns: TemplateDownloadResult
+    status: 202
+    errors: [ErrValidation, ErrNotFound, ErrNoKey, ErrHostUnreachable, ErrTemplateRights, ErrProxmoxFailed]
+    doc: |
+      Downloadt een LXC-template naar een datastore van host {id}, alleen admin. De download start alleen; er wordt NIET op de
+      Proxmox-taak gewacht. Stappen: (1) fields := ValidateDownloadInput(req.Body); bij fouten return
+      TemplateDownloadResult{}, FieldError{Fields: fields} (400, vóór elke opslag- of Proxmox-aanroep). (2) h, err :=
+      env.Store.GetHost(ctx, req.ID) (ErrNotFound); rt, err := needRuntime(ctx); conn, err := connFor(rt, h); fouten teruggeven.
+      (3) cctx, cancel := context.WithTimeout(ctx, TemplateTimeout); defer cancel(); apps, err := rt.Adapter.Appliances(cctx, conn)
+      en storages, err := rt.Adapter.TemplateStorages(cctx, conn); bij een fout return TemplateDownloadResult{}, TemplateProxmoxError(err).
+      (4) fields = CheckDownloadTarget(req.Body, CleanAppliances(apps), storages); bij fouten FieldError{Fields: fields}
+      (onbekende template of storage is 400). (5) tpl := strings.TrimSpace(req.Body.Template); st := strings.TrimSpace(req.Body.Storage);
+      vols, err := rt.Adapter.StorageTemplates(cctx, conn, st) (fout via TemplateProxmoxError). Is TemplatePresent(vols, st, tpl) waar:
+      return TemplateDownloadResult{Status: TemplateAlreadyPresent, Template: tpl, Storage: st}, nil, ZONDER download.
+      (6) upid, err := rt.Adapter.DownloadTemplate(cctx, conn, st, tpl); bij een fout TemplateProxmoxError(err). return
+      TemplateDownloadResult{Status: TemplateStarted, TaskID: upid, Template: tpl, Storage: st}, nil. De mux antwoordt 202 (200 bij
+      already_present, zie adjustStatus in register.go). Het token_secret komt nooit in een antwoord, foutmelding of log.

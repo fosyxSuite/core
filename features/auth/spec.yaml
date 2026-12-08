@@ -1,0 +1,208 @@
+entities:
+  User:
+    table: users
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: TenantID, col: tenant_id, type: int64}
+      - {name: Username, col: username, type: string, sql: "VARCHAR(100) NOT NULL"}
+      - {name: Email, col: email, type: string, sql: "VARCHAR(255) NOT NULL DEFAULT ''"}
+      - {name: PasswordHash, col: password_hash, type: string, sql: "VARCHAR(255) NOT NULL"}
+      - {name: Role, col: role, type: string, sql: "VARCHAR(20) NOT NULL"}
+      - {name: Blocked, col: blocked, type: bool, sql: "BOOLEAN NOT NULL DEFAULT FALSE"}
+      - {name: CreatedAt, col: created_at, type: time.Time}
+    ops: [list, get, create, update, delete]
+    finders:
+      - {name: GetUserByUsername, by: [username], one: true}
+      - {name: GetUserByEmail, by: [email], one: true}
+      - {name: ListUsersByRole, by: [role], order: id}
+      - {name: ListUsersByTenant, by: [tenant_id], order: id}
+      - {name: ListUsersByTenantRole, by: [tenant_id, role], order: id}
+      - {name: GetUserByTenantUsername, by: [tenant_id, username], one: true}
+      - {name: GetUserByTenantEmail, by: [tenant_id, email], one: true}
+  ApiKey:
+    table: api_keys
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: TenantID, col: tenant_id, type: int64}
+      - {name: UserID, col: user_id, type: int64}
+      - {name: Name, col: name, type: string, sql: "VARCHAR(64) NOT NULL"}
+      - {name: Prefix, col: prefix, type: string, sql: "VARCHAR(16) NOT NULL"}
+      - {name: KeyHash, col: key_hash, type: string, sql: "VARCHAR(64) NOT NULL"}
+      - {name: Revoked, col: revoked, type: bool, sql: "BOOLEAN NOT NULL DEFAULT FALSE"}
+      - {name: CreatedAt, col: created_at, type: time.Time}
+    ops: [get, create, update]
+    finders:
+      - {name: ListApiKeysByUser, by: [user_id], order: id}
+      - {name: GetApiKeyByHash, by: [key_hash], one: true}
+errors:
+  ErrValidation: {status: 400, msg: "validation failed"}
+  ErrInvalidCredentials: {status: 401, msg: "invalid username or password"}
+  ErrWrongPassword: {status: 400, msg: "current password is incorrect"}
+  ErrConflict: {status: 409, msg: "username or email already exists"}
+  ErrLastAdmin: {status: 409, msg: "the last active admin cannot be removed, blocked or demoted"}
+endpoints:
+  - method: POST
+    path: /api/v1/auth/login
+    action: Login
+    auth: public
+    body: LoginInput
+    returns: LoginResult
+    status: 200
+    errors: [ErrValidation, ErrInvalidCredentials]
+    doc: |
+      Logt in. Stappen: (1) ValidateLogin(req.Body); bij fouten return
+      fmt.Errorf("%w: %s", ErrValidation, FormatFieldErrors(fields)). (2) username = NormalizeUsername(req.Body.Username).
+      (3) user, err = lookupForLogin(ctx, env, username) (login_scope.go; zoekt binnen de tenant van het request als Host of
+      X-Tenant die bepaalde, anders eerst in de platformtenant en daarna globaal); een fout teruggeven (is al ErrInvalidCredentials bij onbekend).
+      (4) VerifyPassword(wachtwoord, user.PasswordHash); onjuist ->
+      ErrInvalidCredentials (zelfde fout als onbekende gebruiker). Is user.Blocked true -> ook ErrInvalidCredentials (401).
+      (5) ttl = TokenTTL(seedConfigFromEnv().TokenTTLSeconds);
+      token via platform.NewToken; bewaar platform.SaveSession(ctx, env.Deps.KV, token,
+      platform.Principal{ID: user.ID, Username: user.Username, Role: user.Role, TenantID: user.TenantID}, ttl)
+      en daarna TrackSession(ctx, env.Deps.KV, principal, token, ttl) (sessions.go) zodat de sessie later ingetrokken kan worden.
+      (6) return LoginResult{Token, ExpiresIn: int64(ttl.Seconds()), Role: user.Role, TenantID: user.TenantID}.
+  - method: GET
+    path: /api/v1/auth/me
+    action: Me
+    auth: login
+    returns: CurrentUser
+    errors: [ErrNotFound]
+    doc: |
+      Geeft de ingelogde gebruiker: haal met who.ID de User uit env.Store.GetUser (ErrNotFound als hij niet meer bestaat)
+      en geef CurrentUser{ID, Username, Role, TenantID}.
+  - method: POST
+    path: /api/v1/auth/logout
+    action: Logout
+    auth: login
+    doc: |
+      Beëindigt de sessie: platform.DeleteSession(ctx, env.Deps.KV, who.Token). Een token dat al weg is, is geen fout.
+      Daarna geeft elke aanroep met dit token 401.
+  - method: POST
+    path: /api/v1/auth/password
+    action: ChangePassword
+    auth: login
+    body: ChangePasswordInput
+    status: 204
+    errors: [ErrValidation, ErrWrongPassword, ErrNotFound]
+    doc: |
+      Wijzigt het eigen wachtwoord van de ingelogde gebruiker (admin én user). Stappen: (1) fields =
+      ValidatePasswordChange(req.Body); bij fouten return FieldError{Fields: fields} (die geeft 400 met "new_password: ..." in
+      het antwoord). (2) user via env.Store.GetUser(ctx, who.ID); ErrNotFound blijft ErrNotFound. (3) VerifyPassword(
+      req.Body.CurrentPassword, user.PasswordHash); onjuist -> ErrWrongPassword. (4) hash via newPasswordHash(
+      req.Body.NewPassword) (seed.go); zet user.PasswordHash en sla op met env.Store.UpdateUser. Daarna werkt alleen het
+      nieuwe wachtwoord bij login; de huidige sessie blijft geldig.
+  - method: GET
+    path: /api/v1/users
+    action: ListUsers
+    auth: [admin]
+    query: {limit: int, offset: int, role: string, q: string}
+    returns: UserPage
+    errors: [ErrValidation]
+    doc: |
+      Pagina van gebruikers van de eigen tenant, alleen voor admin (de middleware geeft anderen 403). Stappen: (1) limit,
+      offset, fields = ValidatePaging(req.Limit, req.Offset); daarna ValidateRoleFilter(req.Role) en zet een niet-lege melding
+      in fields["role"]; bij fouten return FieldError{Fields: fields}. (2) scope = ScopeFor(ctx, env.Store, who) (scope.go);
+      all, err = scope.List(ctx, req.Role) (leeg = alle rollen; NOOIT env.Store.ListUser of CountUser: die kijken over
+      tenants heen); all = FilterUsersByQuery(all, req.Q) (logic_apikey.go; lege q = alles; deelstring, hoofdletterongevoelig
+      op gebruikersnaam en e-mail); total = len(all); users = SliceUsers(all, limit, offset). (3) return PageUsers(users, total, limit,
+      offset) (Items met ToUserView, dus met Email en Blocked, nooit de PasswordHash; geen gebruikers -> lege, niet-nil Items).
+  - method: POST
+    path: /api/v1/users
+    action: CreateUser
+    auth: [admin]
+    body: CreateUserInput
+    returns: UserView
+    status: 201
+    errors: [ErrValidation, ErrConflict]
+    doc: |
+      Maakt een gebruiker aan in de eigen tenant, alleen voor admin (de middleware geeft anderen 403). Een platformadmin
+      met X-Tenant maakt hem aan in die tenant (ScopeFor regelt dat). Stappen: (1) fields =
+      ValidateNewUser(req.Body); bij fouten return FieldError{Fields: fields} (400, per veld). (2) username =
+      NormalizeUsername(req.Body.Username), email = NormalizeEmail(req.Body.Email); scope = ScopeFor(ctx, env.Store, who).
+      (3) scope.ByUsername(ctx, username) (gebruikersnaam is uniek PER TENANT; dezelfde naam in een andere tenant mag, bv.
+      'admin' in acme naast 'admin' in default; NOOIT env.Store.GetUserByUsername): gevonden -> return ErrConflict; een
+      andere fout dan errors.Is(err, ErrNotFound) -> return die fout. (4) scope.ByEmail(ctx, email): gevonden -> ErrConflict
+      (een zelfde e-mailadres in een andere tenant mag); andere fout dan ErrNotFound -> return die fout. (5) hash via
+      newPasswordHash(req.Body.Password) (seed.go). (6) u := User{TenantID: scope.TenantID, Username: username, Email: email,
+      PasswordHash: hash, Role: req.Body.Role, Blocked: false, CreatedAt: env.Now()}; env.Store.CreateUser(ctx, &u).
+      (7) return ToUserView(u) (nooit wachtwoord of hash).
+  - method: GET
+    path: /api/v1/users/{id}
+    action: GetUser
+    auth: [admin]
+    params: {id: int64}
+    returns: UserView
+    errors: [ErrNotFound]
+    doc: |
+      Haalt één gebruiker van de eigen tenant op, alleen voor admin. scope = ScopeFor(ctx, env.Store, who);
+      user, err = scope.Get(ctx, req.ID) (een gebruiker van een andere tenant geeft ErrNotFound, dus 404); geef
+      ToUserView(user).
+  - method: PATCH
+    path: /api/v1/users/{id}
+    action: UpdateUser
+    auth: [admin]
+    params: {id: int64}
+    body: UpdateUserInput
+    returns: UserView
+    errors: [ErrNotFound, ErrValidation, ErrConflict, ErrLastAdmin]
+    doc: |
+      Wijzigt email, role en/of active van een gebruiker van de eigen tenant, alleen admin. Stappen: (1) scope =
+      ScopeFor(ctx, env.Store, who); user, err = scope.Get(ctx, req.ID) (andere tenant of onbekend -> ErrNotFound).
+      (2) fields = ValidateUserUpdate(req.Body); bij fouten return FieldError{Fields: fields} (400, per veld). (3) Is Email
+      gezet: found, err = scope.ByEmail(ctx, NormalizeEmail(*Email)); gevonden met andere ID -> ErrConflict; een andere fout
+      dan ErrNotFound -> return die fout (NIET checkEmailFree gebruiken). (4) updated = ApplyUserUpdate(user, req.Body).
+      (5) admins = scope.List(ctx, RoleAdmin); WouldRemoveLastAdmin(admins, user, updated) -> ErrLastAdmin. (6)
+      env.Store.UpdateUser(ctx, &updated). (7) Is updated.Blocked of verandert de rol: RevokeUserSessions(ctx, env.Deps.KV,
+      updated.TenantID, updated.ID) zodat oude tokens 401 geven. (8) return ToUserView(updated).
+  - method: DELETE
+    path: /api/v1/users/{id}
+    action: DeleteUser
+    auth: [admin]
+    params: {id: int64}
+    errors: [ErrNotFound, ErrLastAdmin]
+    status: 204
+    doc: |
+      Verwijdert een gebruiker van de eigen tenant, alleen admin. Stappen: (1) scope = ScopeFor(ctx, env.Store, who);
+      user, err = scope.Get(ctx, req.ID) (andere tenant of onbekend -> ErrNotFound). (2) admins = scope.List(ctx,
+      RoleAdmin); WouldRemoveLastAdmin(admins, user, User{}) -> ErrLastAdmin. (3) env.Store.DeleteUser(ctx, user.ID).
+      (4) RevokeUserSessions(ctx, env.Deps.KV, user.TenantID, user.ID). Daarna geeft GET /api/v1/users/{id} 404.
+      API-sleutels van deze gebruiker werken niet meer (ResolveAPIKey vindt de eigenaar niet).
+  - method: POST
+    path: /api/v1/users/{id}/api-keys
+    action: CreateApiKey
+    auth: [admin]
+    params: {id: int64}
+    body: CreateApiKeyInput
+    returns: ApiKeyCreated
+    status: 201
+    errors: [ErrNotFound, ErrValidation]
+    doc: |
+      Maakt een API-sleutel voor een gebruiker van de eigen tenant. Stappen: (1) scope = ScopeFor(ctx, env.Store, who);
+      user, err = scope.Get(ctx, req.ID) (ErrNotFound blijft). (2) name = strings.TrimSpace(req.Body.Name); msg =
+      ValidateKeyName(name); niet leeg -> return FieldError{Fields: map[string]string{"name": msg}}. (3) 32 willekeurige
+      bytes uit crypto/rand; secret, prefix = NewAPIKey(bytes). (4) k := ApiKey{TenantID: user.TenantID, UserID: user.ID,
+      Name: name, Prefix: prefix, KeyHash: HashAPIKey(secret), CreatedAt: env.Now()}; env.Store.CreateApiKey(ctx, &k).
+      (5) return ApiKeyCreated{ApiKeyView: ToKeyView(k), Secret: secret}. Het geheim wordt nergens anders bewaard of getoond.
+  - method: GET
+    path: /api/v1/users/{id}/api-keys
+    action: ListApiKeys
+    auth: [admin]
+    params: {id: int64}
+    returns: "[]ApiKeyView"
+    errors: [ErrNotFound]
+    doc: |
+      Lijst de sleutels van een gebruiker van de eigen tenant. scope.Get(ctx, req.ID) (ErrNotFound blijft);
+      keys = env.Store.ListApiKeysByUser(ctx, req.ID); geef ToKeyView per sleutel in volgorde, nooit nil (lege lijst).
+      Nooit hash of geheim.
+  - method: DELETE
+    path: /api/v1/users/{id}/api-keys/{keyId}
+    action: RevokeApiKey
+    auth: [admin]
+    params: {id: int64, keyId: int64}
+    status: 204
+    errors: [ErrNotFound]
+    doc: |
+      Trekt een sleutel in (blijft in de lijst met status "revoked"). scope.Get(ctx, req.ID) (ErrNotFound blijft);
+      k, err = env.Store.GetApiKey(ctx, <keyId uit req; het veld heet KeyId of KeyID, zie gen_types.go>); k.UserID != req.ID
+      -> ErrNotFound. Zet k.Revoked = true en env.Store.UpdateApiKey(ctx, &k). Al ingetrokken is geen fout. Daarna geeft
+      ResolveAPIKey voor die sleutel ErrInvalidCredentials (401).

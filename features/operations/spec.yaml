@@ -1,0 +1,86 @@
+entities:
+  Operation:
+    table: operations
+    fields:
+      - {name: ID, col: id, type: string, key: true, sql: "CHAR(36) NOT NULL"}
+      - {name: TenantID, col: tenant_id, type: int64}
+      - {name: ClusterID, col: cluster_id, type: int64}
+      - {name: Type, col: op_type, type: string, sql: "VARCHAR(40) NOT NULL"}
+      - {name: Status, col: status, type: string, sql: "VARCHAR(20) NOT NULL"}
+      - {name: Reason, col: reason, type: string, sql: "TEXT NOT NULL DEFAULT ''"}
+      - {name: Progress, col: progress, type: int}
+      - {name: CreatedAt, col: created_at, type: time.Time, sql: "TIMESTAMPTZ NOT NULL"}
+      - {name: UpdatedAt, col: updated_at, type: time.Time, sql: "TIMESTAMPTZ NOT NULL"}
+    ops: [list, get, create, update]
+    finders:
+      - {name: ListOperationsByStatus, by: [status], order: id}
+  OpStep:
+    table: op_steps
+    fields:
+      - {name: ID, col: id, type: string, key: true, sql: "CHAR(36) NOT NULL"}
+      - {name: OperationID, col: operation_id, type: string, sql: "CHAR(36) NOT NULL"}
+      - {name: Seq, col: seq, type: int}
+      - {name: Name, col: name, type: string, sql: "VARCHAR(60) NOT NULL"}
+      - {name: Status, col: status, type: string, sql: "VARCHAR(20) NOT NULL"}
+      - {name: Resumable, col: resumable, type: bool, sql: "BOOLEAN NOT NULL DEFAULT FALSE"}
+      - {name: UpdatedAt, col: updated_at, type: time.Time, sql: "TIMESTAMPTZ NOT NULL"}
+    ops: [get, create, update]
+    finders:
+      - {name: ListStepsByOperation, by: [operation_id], order: seq}
+  OpLog:
+    table: op_logs
+    fields:
+      - {name: ID, col: id, type: string, key: true, sql: "CHAR(36) NOT NULL"}
+      - {name: OperationID, col: operation_id, type: string, sql: "CHAR(36) NOT NULL"}
+      - {name: StepSeq, col: step_seq, type: int}
+      - {name: Level, col: level, type: string, sql: "VARCHAR(10) NOT NULL"}
+      - {name: Message, col: message, type: string, sql: "TEXT NOT NULL"}
+      - {name: CreatedAt, col: created_at, type: time.Time, sql: "TIMESTAMPTZ NOT NULL"}
+    ops: [get, create, delete]
+    finders:
+      - {name: ListLogsByOperation, by: [operation_id], order: id}
+errors:
+  ErrInvalidTransition: {status: 409, msg: "status transition not allowed"}
+endpoints:
+  - method: GET
+    path: /api/v1/operations/{id}
+    action: GetOperation
+    auth: [admin, user]
+    params: {id: string}
+    returns: OperationDetail
+    errors: [ErrNotFound]
+    doc: |
+      Leest een operatie van de eigen tenant met al zijn stappen. Stappen: (1) op, err := loadOwned(ctx, env, who, req.ID)
+      (service.go; geeft ErrNotFound bij een onbekend id of een operatie van een andere tenant); fout ongewijzigd teruggeven.
+      (2) return loadDetail(ctx, env, op) (service.go; Steps is nooit nil en heeft per stap de laatste logregel in LastLog).
+  - method: GET
+    path: /api/v1/operations/{id}/logs
+    action: ListOperationLogs
+    auth: [admin, user]
+    params: {id: string}
+    query: {step: string, after: string, limit: string}
+    returns: LogPage
+    errors: [ErrNotFound]
+    doc: |
+      Logregels van een operatie met keyset-cursor op ID, zonder totaal. Stappen: (1) op, err := loadOwned(ctx, env, who,
+      req.ID); fout teruggeven (ErrNotFound). (2) logs, err := env.Store.ListLogsByOperation(ctx, op.ID) (staat op ID
+      oplopend). (3) return PageLogs(logs, ParseStep(req.Step), req.After, ParseLimit(req.Limit)), nil. Een lege lijst geeft
+      Items = [] (nooit nil) en dus 200.
+  - method: POST
+    path: /api/v1/operations/{id}/retry
+    action: RetryOperation
+    auth: [admin]
+    params: {id: string}
+    returns: OperationDetail
+    status: 202
+    errors: [ErrNotFound, ErrInvalidTransition]
+    doc: |
+      Opnieuw proberen vanaf de mislukte stap, alleen admin. Stappen: (1) op, err := loadOwned(ctx, env, who, req.ID);
+      fout teruggeven. (2) steps, err := env.Store.ListStepsByOperation(ctx, op.ID). (3) newOp, newStep, err :=
+      PlanRetry(op, steps, env.Now()); ErrInvalidTransition (operatie niet FAILED) ongewijzigd teruggeven, vóór elke
+      schrijfactie. (4) defs, err := resolveDefs(op) (runtime.go); fout teruggeven (er is dan nog niets gewijzigd).
+      (5) env.Store.UpdateOpStep(ctx, &newStep); env.Store.UpdateOperation(ctx, &newOp); AppendLog(ctx, env.Store,
+      env.Now(), op.ID, newStep.Seq, "info", "opnieuw proberen") (service.go). (6) detail, err := loadDetail(ctx, env,
+      newOp). (7) pas DAARNA launch(env.Store, env.Now, op.ID, defs) (runtime.go; start de engine op de achtergrond) en
+      return detail, nil: de operatie staat in het antwoord op RUNNING, de mislukte stap op PENDING en DONE-stappen blijven
+      ongemoeid.

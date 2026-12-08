@@ -1,0 +1,80 @@
+entities:
+  InstallJob:
+    table: db_install_jobs
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: TenantID, col: tenant_id, type: int64}
+      - {name: HostID, col: host_id, type: int64}
+      - {name: ClusterID, col: cluster_id, type: int64}
+      - {name: OperationID, col: operation_id, type: string, sql: "CHAR(36) NOT NULL"}
+      - {name: IdemKey, col: idem_key, type: string, sql: "VARCHAR(100) NOT NULL DEFAULT ''"}
+      - {name: NameLower, col: name_lower, type: string, sql: "VARCHAR(63) NOT NULL"}
+      - {name: Storage, col: storage, type: string, sql: "VARCHAR(100) NOT NULL DEFAULT ''"}
+      - {name: Bridge, col: bridge, type: string, sql: "VARCHAR(50) NOT NULL DEFAULT ''"}
+      - {name: Gateway, col: gateway, type: string, sql: "VARCHAR(64) NOT NULL DEFAULT ''"}
+      - {name: IPs, col: ips, type: string, sql: "TEXT NOT NULL DEFAULT ''"}
+      - {name: BaseVMID, col: base_vmid, type: int}
+      - {name: CreatedAt, col: created_at, type: time.Time}
+    ops: [list, get, create, delete]
+    finders:
+      - {name: GetJobByKey, by: [tenant_id, idem_key], one: true}
+      - {name: GetJobByName, by: [tenant_id, host_id, name_lower], one: true}
+      - {name: GetJobByCluster, by: [cluster_id], one: true}
+      - {name: GetJobByOperation, by: [operation_id], one: true}
+errors:
+  ErrValidation: {status: 400, msg: "validation failed"}
+  ErrClusterExists: {status: 409, msg: "cluster name already exists"}
+  ErrInvalidState: {status: 409, msg: "operation is not failed"}
+endpoints:
+  - method: POST
+    path: /api/v1/databases/clusters
+    action: CreateCluster
+    auth: [admin]
+    body: ClusterInput
+    returns: InstallStarted
+    status: 202
+    errors: [ErrValidation, ErrNotFound, ErrClusterExists]
+    doc: |
+      Vraagt een YugabyteDB-cluster aan op een geregistreerde Core-host, alleen admin. Gebruikt rt.Jobs (NIET env.Store: dat is
+      dezelfde opslag die de catalogus leest). Stappen: (1) rt, err := needRuntime(ctx) (runtime.go); fout teruggeven.
+      (2) in, fields := PrepareInput(req.Body); is fields["version"] nog leeg en geeft msg := VersionProblem(in.Version, rt.Versions)
+      (checksum.go) een niet-lege tekst, zet dan fields["version"] = msg (versie niet in de catalogus, bv. "2025.1": de melding noemt
+      de beschikbare versies); bij fouten return InstallStarted{}, FieldError{Fields: fields} (400, vóór elke opslag- of
+      Proxmox-aanroep en vóór enige download; er wordt niets aangemaakt). (3) _, err = rt.Hosts.GetHost(ctx, in.Host); fout ongewijzigd
+      teruggeven (onbekende host = ErrNotFound, 404). (4) res, err := ensureJob(ctx, rt, env.Now(), who, in) (service.go: geeft
+      een bestaande operatie terug of maakt cluster, nodes, job en operatie); fout teruggeven (bv. ErrClusterExists).
+      (5) Is res.Existing: return res, nil (niets starten). (6) defs, err := Catalog{RT: rt}.StepsFor(OpTypeInstall, res.ClusterID);
+      fout teruggeven. (7) startOperation(rt, env.Now, res.ID, defs) (runtime.go; start de engine op de achtergrond) en return
+      res, nil. Nooit een geheim in het antwoord.
+  - method: POST
+    path: /api/v1/databases/operations/{id}/cleanup
+    action: CleanupOperation
+    auth: [admin]
+    params: {id: string}
+    returns: OperationOutcome
+    errors: [ErrNotFound, ErrInvalidState]
+    doc: |
+      Ruimt een MISLUKTE installatie op, alleen admin. Stappen: (1) rt, err := needRuntime(ctx). (2) op, err :=
+      rt.Ops.GetOperation(ctx, req.ID); is de operatie van een andere tenant (!operations.OwnedBy(op, who.TenantID)) of onbekend:
+      ErrNotFound. Is op.Type != OpTypeInstall of op.Status != operations.OpFailed: ErrInvalidState (er wordt niets verwijderd).
+      (3) job, err := rt.Jobs.GetJobByOperation(ctx, op.ID); host, err := rt.Hosts.GetHost(ctx, job.HostID); conn, err :=
+      hosts.ConnFor(rt.HostsRT, host). (4) nodes, err := rt.Clusters.ListNodesByCluster(ctx, op.ClusterID); per node met
+      ContainerID != 0: rt.Containers.Do(ctx, conn, node.ContainerID, "destroy") (stop + verwijder; bestaat hij niet meer, dan geen
+      fout) en operations.AppendLog(ctx, rt.Ops, env.Now(), op.ID, 0, "info", "container <id> verwijderd"). Een fout: return die fout
+      zonder verder te gaan (de operatie blijft FAILED, zodat opnieuw opruimen kan). (5) Verwijder de nodes (DeleteNode), het
+      cluster (DeleteCluster) en de job (rt.Jobs.DeleteInstallJob), zodat de naam weer vrij is. (6) op.Status = OpCleaned;
+      op.UpdatedAt = env.Now(); rt.Ops.UpdateOperation(ctx, &op) (rechtstreeks: de statusmachine van operations kent CLEANED
+      niet); log "opgeruimd". (7) return OperationOutcome{ID: op.ID, ClusterID: op.ClusterID, Status: op.Status, Reason: op.Reason}.
+  - method: POST
+    path: /api/v1/databases/operations/{id}/keep
+    action: KeepOperation
+    auth: [admin]
+    params: {id: string}
+    returns: OperationOutcome
+    errors: [ErrNotFound, ErrInvalidState]
+    doc: |
+      Kiest 'bewaren' bij een mislukte installatie, alleen admin: de containers blijven staan en de operatie blijft FAILED.
+      (1) rt, err := needRuntime(ctx). (2) op, err := rt.Ops.GetOperation(ctx, req.ID); andere tenant of onbekend: ErrNotFound; Type
+      != OpTypeInstall of Status != operations.OpFailed: ErrInvalidState. (3) operations.AppendLog(ctx, rt.Ops, env.Now(), op.ID,
+      0, "info", "bewaard: containers blijven staan") en return OperationOutcome{ID, ClusterID, Status: op.Status, Reason}.
+      Verder wordt niets gewijzigd of verwijderd.

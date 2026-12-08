@@ -1,0 +1,33 @@
+entities: {}
+errors:
+  ErrInvalidKey: {status: 400, msg: "invalid key"}
+  ErrNotConfigured: {status: 503, msg: "edition activation is not configured: set LICENSE_PUBLIC_KEY"}
+endpoints:
+  - method: GET
+    path: /api/v1/edition
+    action: GetEdition
+    auth: login
+    returns: EditionView
+    doc: |
+      Haal currentRuntime() op. Geef ToEditionView(State{}) terug als de runtime of zijn Manager nil is.
+      Geef anders ToEditionView(rt.Manager.State()) terug. Zonder licentie is de JSON exact
+      {"edition":"CE","cluster_mode":false}. De actie geeft geen fout.
+  - method: POST
+    path: /api/v1/edition/activate
+    action: ActivateEdition
+    auth: [admin]
+    body: ActivateInput
+    returns: EditionView
+    status: 200
+    errors: [ErrInvalidKey, ErrNotConfigured]
+    doc: |
+      Haal currentRuntime() op. Geef ErrNotConfigured terug als de runtime of zijn Manager nil is.
+      Trim req.Body.Key met strings.TrimSpace en roep licenseFromKey(rt, key, env) aan.
+      In testmodus geeft TEST-VALID-KEY een payload voor Acme met 3 nodes en expires_at gelijk aan
+      env.Now().AddDate(1, 0, 0). TEST-EXPIRED-KEY geeft InvalidKeyError met reden expired.
+      Buiten testmodus en voor overige sleutels controleert de helper de ondertekende sleutel via EvaluateKey.
+      Als de helper de sleutel niet als testsleutel herkent en rt.Pub leeg is, geef ErrNotConfigured terug.
+      Geef daarna een eventuele validatiefout ongewijzigd terug, inclusief de reden, zonder de manager te wijzigen.
+      Roep bij een geldige payload rt.Manager.Activate(ctx, payload) aan en geef een eventuele opslagfout door.
+      Geef bij succes ToEditionView(rt.Manager.State()) terug. Bij vrije capaciteit is cluster_mode true
+      en geeft de eerstvolgende GET dezelfde editie en clustertoestand terug.

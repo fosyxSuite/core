@@ -1,0 +1,34 @@
+[
+  {
+    "naam": "FosyxLog",
+    "versie": "1.0.0",
+    "beschrijving": "Logging: ingest, zoeken en bewaartermijn per tenant.",
+    "edities": ["CE", "EE"],
+    "afhankelijkheden": [],
+    "mvp_klaar": true
+  },
+  {
+    "naam": "FosyxStorage",
+    "versie": "1.0.0",
+    "beschrijving": "Objectopslag: bestanden en versies.",
+    "edities": ["CE", "EE"],
+    "afhankelijkheden": [],
+    "mvp_klaar": true
+  },
+  {
+    "naam": "FosyxData",
+    "versie": "0.1.0",
+    "beschrijving": "Master data: golden records voor klant, product, leverancier en medewerker.",
+    "edities": ["CE", "EE"],
+    "afhankelijkheden": ["FosyxLog"],
+    "mvp_klaar": false
+  },
+  {
+    "naam": "FosyxERP",
+    "versie": "0.1.0",
+    "beschrijving": "Bedrijfsprocessen: financiën, inkoop, verkoop en voorraad.",
+    "edities": ["CE", "EE"],
+    "afhankelijkheden": ["FosyxData"],
+    "mvp_klaar": false
+  }
+]

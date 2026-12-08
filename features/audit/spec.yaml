@@ -1,0 +1,69 @@
+entities:
+  AuditEvent:
+    table: audit_events
+    shard_key: tenant_id
+    fields:
+      - {name: ID, col: id, type: string, key: true, sql: "CHAR(36) NOT NULL"}
+      - {name: TenantID, col: tenant_id, type: string, sql: "VARCHAR(64) NOT NULL"}
+      - {name: Actor, col: actor, type: string, sql: "VARCHAR(100) NOT NULL"}
+      - {name: Action, col: action, type: string, sql: "VARCHAR(100) NOT NULL"}
+      - {name: Entity, col: entity, type: string, sql: "VARCHAR(100) NOT NULL DEFAULT ''"}
+      - {name: EntityID, col: entity_id, type: string, sql: "VARCHAR(200) NOT NULL DEFAULT ''"}
+      - {name: OccurredAt, col: occurred_at, type: time.Time, sql: "TIMESTAMPTZ NOT NULL"}
+      - {name: RequestID, col: request_id, type: string, sql: "VARCHAR(100) NOT NULL DEFAULT ''"}
+      - {name: IP, col: ip, type: string, sql: "VARCHAR(64) NOT NULL DEFAULT ''"}
+      - {name: Detail, col: detail, type: string, sql: "TEXT NOT NULL DEFAULT ''"}
+    ops: [create]
+    finders:
+      - {name: ListAuditEventsByTenant, by: [tenant_id], order: id}
+errors:
+  ErrValidation: {status: 400, msg: "validation failed"}
+  ErrMethodNotAllowed: {status: 405, msg: "method not allowed"}
+endpoints:
+  - method: POST
+    path: /api/v1/audit/events
+    action: CreateEvent
+    auth: [admin]
+    body: AuditEventInput
+    returns: AuditEvent
+    status: 201
+    errors: [ErrValidation]
+    doc: |
+      Legt een auditregel vast. Stappen: (1) fields = ValidateEventInput(req.Body); bij fouten return
+      FieldError{Fields: fields} (400 met uitleg per veld, bv. "action: is required"). (2) e = BuildEvent(ctx, who,
+      env.Now(), req.Body) (logger.go; zet id, tenant, actor, tijdstip, request_id en ip uit de context, niet uit de body).
+      (3) env.Store.CreateAuditEvent(ctx, &e); return e.
+  - method: GET
+    path: /api/v1/audit/events
+    action: ListEvents
+    auth: [admin]
+    query: {limit: int, after: string, actor: string, action: string, entity: string, entity_id: string, from: string, tot: string}
+    returns: EventPage
+    errors: [ErrValidation]
+    doc: |
+      Bladert door de auditregels van de EIGEN tenant, nieuwste eerst. Stappen: (1) q, fields =
+      ValidateEventQuery(req.Limit, req.After, req.Actor, req.Action, req.Entity, req.EntityID, req.From, req.Tot); bij
+      fouten return FieldError{Fields: fields}. (2) tenant = TenantOf(ctx, who) (scope.go). (3) items, err =
+      SearchEvents(ctx, env, tenant, q) (search.go; haalt q.Limit+1 regels op); fout teruggeven. (4) return
+      PageEvents(items, q.Limit). Geen total.
+  - method: PUT
+    path: /api/v1/audit/events/{id}
+    action: ReplaceEvent
+    auth: [admin]
+    params: {id: string}
+    errors: [ErrMethodNotAllowed]
+    doc: "Auditregels zijn onveranderlijk. Geef altijd ErrMethodNotAllowed (405)."
+  - method: PATCH
+    path: /api/v1/audit/events/{id}
+    action: PatchEvent
+    auth: [admin]
+    params: {id: string}
+    errors: [ErrMethodNotAllowed]
+    doc: "Auditregels zijn onveranderlijk. Geef altijd ErrMethodNotAllowed (405)."
+  - method: DELETE
+    path: /api/v1/audit/events/{id}
+    action: DeleteEvent
+    auth: [admin]
+    params: {id: string}
+    errors: [ErrMethodNotAllowed]
+    doc: "Auditregels worden niet verwijderd via de API. Geef altijd ErrMethodNotAllowed (405)."

@@ -1,0 +1,12 @@
+# operations — hervatbare operaties met stappen en logregels
+- Een operatie (type, cluster_id, status, reden, voortgang) heeft geordende stappen (seq) met eigen status en logregels.
+- Statussen operatie: PENDING, RUNNING, DONE, FAILED. Stap: PENDING, RUNNING, DONE, FAILED, SKIPPED.
+- Voortgang = (DONE+SKIPPED)/aantal stappen in hele procenten (0 stappen = 0). ID's zijn UUIDv7-tekst.
+- `Execute` (service.go) voert stappen één voor één uit; elke statuswijziging wordt direct opgeslagen.
+- Fout in een stap: stap en operatie FAILED met reden, de rest blijft PENDING.
+- `Recover`/`ResumeAll` bij opstarten: RUNNING-stap hervatbaar -> PENDING en verder; anders stap en operatie FAILED.
+- POST /operations/{id}/retry (admin): alleen bij FAILED, 409 anders; mislukte stap -> PENDING, DONE blijft, operatie RUNNING, 202.
+- Lezen: GET /operations/{id} (met per stap de laatste logregel) en /logs?step=&after=&limit= (keyset op ID, standaard 50, max 200).
+- Alles per tenant: andere tenant of onbekend id = 404. `PurgeLogs` ruimt logregels ouder dan 30 dagen op (OPERATIONS_LOG_RETENTION_DAYS).
+- Stappen komen uit een `Catalog` (runtime.go); de echte stappen (Core-hosts, dbpct, secrets) leveren latere items.
+- Tests gebruiken geheugenopslag en nep-stappen; geen verwijzing naar referentie/fosyxdbm.

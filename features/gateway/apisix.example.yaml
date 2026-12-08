@@ -1,0 +1,21 @@
+routes:
+  - id: app-id
+    uri: /id/v1/*
+    host: api.fosyx.com
+    upstream:
+      type: roundrobin
+      scheme: http
+      nodes:
+        "id:8080": 1
+    plugins:
+      jwt-auth: {}
+      limit-count:
+        count: 100
+        time_window: 60
+        key: remote_addr
+        rejected_code: 429
+      proxy-rewrite:
+        regex_uri:
+          - "^/id/v1/(.*)"
+          - "/$1"
+#END

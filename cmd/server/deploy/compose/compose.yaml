@@ -1,0 +1,39 @@
+# Voorbeeld: Fosyx Core (CE, één container) met Redis.
+# Gebruik:  cp env.example .env  (vul in)  en  docker compose up -d --build
+# Configuratie alleen via omgevingsvariabelen; geheimen komen uit .env, nooit uit dit bestand.
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  app:
+    build:
+      context: ../../../..
+      dockerfile: cmd/server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      PORT: "8080"
+      REDIS_URL: "redis://redis:6379/0"
+      DB_DSN: "${DB_DSN:?zet DB_DSN in .env}"
+      JWT_SECRET: "${JWT_SECRET:?zet JWT_SECRET in .env}"
+      BOOTSTRAP_ADMIN_USERNAME: "${BOOTSTRAP_ADMIN_USERNAME:-admin}"
+      BOOTSTRAP_ADMIN_PASSWORD: "${BOOTSTRAP_ADMIN_PASSWORD:?zet BOOTSTRAP_ADMIN_PASSWORD in .env}"
+      LICENSE_PUBLIC_KEY: "${LICENSE_PUBLIC_KEY:-}"
+      TEST_MODE: "${TEST_MODE:-0}"
+      NATS_URL: "${NATS_URL:-}"
+      FOSYXID_ISSUER: "${FOSYXID_ISSUER:-}"
+    volumes:
+      - appdata:/data
+
+volumes:
+  appdata:

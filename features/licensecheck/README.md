@@ -1,0 +1,11 @@
+# licensecheck — licentiecontrole op afhankelijkheden
+- Allowlist: MIT, BSD-2/3, Apache-2.0, ISC, 0BSD, Zlib, PostgreSQL, Unlicense, CC0. Al het andere is GEBLOKKEERD.
+- Geen herkenbare licentie = ONBEKEND: waarschuwing, met --strict exit 1.
+- SPDX-expressie: "A OR B" is ok als één alternatief is toegestaan; "A AND B" alleen als alle delen toegestaan zijn.
+- LGPL is niet toegestaan (eigen beslissing), tenzij de module als uitzondering in licenses.json staat.
+- Uitzondering: cmd/licensecheck/licenses.json {"exceptions":[{module,reason,date}]}; reden en datum verplicht. Wordt niet geblokkeerd, wel gerapporteerd.
+- Bronnen: go.mod (incl. indirect; LICENSE in de modulecache), CycloneDX-SBOM (npm en container-images), package-lock.json.
+- Gebruik: go run ./cmd/licensecheck [--gomod go.mod] [--sbom f.json] [--npm package-lock.json] [--config f] [--modcache dir] [--strict]
+- Exit 0 = goed, 1 = geblokkeerd (of onbekend met --strict), 2 = invoerfout.
+- CI: `make ci` en de pijplijn draaien `go run ./cmd/licensecheck --strict` (Makefile/CI-bestand beheert de eigenaar) en `go test ./...` bevat TestProjectDependenciesAreAllowed.
+- Alleen stdlib, dus JSON in plaats van YAML voor de uitzonderingen.

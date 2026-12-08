@@ -1,0 +1,255 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Fosyx Platform",
+    "version": "0.1.0",
+    "description": "Technische basis van alle Fosyx-applicaties. Authenticatie: Authorization: Bearer <token>. Per operatie staat de vereiste rol in x-required-role (lege lijst = publiek). Ontbrekend of ongeldig token geeft 401, onvoldoende rechten 403."
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Naam, versie en verwijzing naar dit document",
+        "operationId": "getRoot",
+        "responses": {
+          "200": {
+            "description": "Basisinformatie",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Root" },
+                "example": { "name": "Fosyx Platform", "version": "0.1.0", "openapi": "/openapi.json" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Liveness: antwoordt altijd 200, zonder authenticatie en zonder afhankelijkheden",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "De dienst draait",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Health" },
+                "example": { "status": "ok" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "Dit OpenAPI 3.1-document",
+        "operationId": "getOpenAPI",
+        "responses": {
+          "200": {
+            "description": "Het OpenAPI-document",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "summary": "Inloggen; geeft een ondoorzichtig Bearer-token",
+        "operationId": "login",
+        "x-required-role": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginInput" },
+              "example": { "username": "admin", "password": "geheim" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ingelogd",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LoginResult" },
+                "example": { "token": "9f2c...64hex", "expires_in": 3600, "role": "admin" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "summary": "De eigen gegevens van de ingelogde gebruiker",
+        "operationId": "me",
+        "x-required-role": ["admin", "user"],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "De ingelogde gebruiker",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CurrentUser" },
+                "example": { "id": 1, "username": "ann", "role": "user", "tenant_id": 5 }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "summary": "Beëindigt de sessie van dit token",
+        "operationId": "logout",
+        "x-required-role": ["admin", "user"],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "204": { "description": "Uitgelogd" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/auth/password": {
+      "post": {
+        "summary": "Wijzigt het eigen wachtwoord (huidig en nieuw wachtwoord)",
+        "operationId": "changePassword",
+        "x-required-role": ["admin", "user"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ChangePasswordInput" },
+              "example": { "current_password": "OudWachtwoord123", "new_password": "NieuwWachtwoord123!" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Wachtwoord gewijzigd" },
+          "400": {
+            "description": "Ongeldige invoer (bv. new_password korter dan 12 tekens) of onjuist huidig wachtwoord",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": { "error": "new_password: must be at least 12 characters" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "summary": "Lijst van gebruikers (alleen admin)",
+        "operationId": "listUsers",
+        "x-required-role": ["admin"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gebruikers",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/CurrentUser" } },
+                "example": [{ "id": 1, "username": "admin", "role": "admin", "tenant_id": 1 }]
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer" }
+    },
+    "responses": {
+      "ValidationError": {
+        "description": "Ongeldige invoer",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "error": "password: is required" } } }
+      },
+      "Unauthorized": {
+        "description": "Ontbrekend of ongeldig token",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "error": "Unauthorized", "code": "unauthorized" } } }
+      },
+      "Forbidden": {
+        "description": "Onvoldoende rechten voor deze route",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "error": "Forbidden", "code": "forbidden" } } }
+      },
+      "NotFound": {
+        "description": "Niet gevonden",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "error": "not found" } } }
+      }
+    },
+    "schemas": {
+      "Root": {
+        "type": "object",
+        "required": ["name", "version", "openapi"],
+        "properties": {
+          "name": { "type": "string" },
+          "version": { "type": "string" },
+          "openapi": { "type": "string" }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "type": "string", "enum": ["ok"] } }
+      },
+      "LoginInput": {
+        "type": "object",
+        "required": ["username", "password"],
+        "properties": { "username": { "type": "string" }, "password": { "type": "string" } }
+      },
+      "LoginResult": {
+        "type": "object",
+        "required": ["token", "expires_in", "role"],
+        "properties": {
+          "token": { "type": "string" },
+          "expires_in": { "type": "integer" },
+          "role": { "type": "string", "enum": ["admin", "user"] }
+        }
+      },
+      "CurrentUser": {
+        "type": "object",
+        "required": ["id", "username", "role", "tenant_id"],
+        "properties": {
+          "id": { "type": "integer" },
+          "username": { "type": "string" },
+          "role": { "type": "string", "enum": ["admin", "user"] },
+          "tenant_id": { "type": "integer" }
+        }
+      },
+      "ChangePasswordInput": {
+        "type": "object",
+        "required": ["current_password", "new_password"],
+        "properties": {
+          "current_password": { "type": "string" },
+          "new_password": { "type": "string", "minLength": 12, "maxLength": 200 }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string" },
+          "code": { "type": "string" },
+          "fields": { "type": "object", "additionalProperties": { "type": "string" } }
+        },
+        "example": { "error": "Validation failed", "code": "validation_failed", "fields": { "email": "required" } }
+      }
+    }
+  }
+}

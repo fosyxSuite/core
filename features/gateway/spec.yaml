@@ -1,0 +1,40 @@
+entities: {}
+errors:
+  ErrValidation: {status: 400, msg: "validation failed"}
+  ErrConflict: {status: 409, msg: "app already registered"}
+# GET /api/v1/gateway/apisix-config (admin, antwoord application/yaml) staat NIET hier maar in register.go:
+# de generator kan geen rauwe YAML teruggeven.
+endpoints:
+  - method: POST
+    path: /api/v1/gateway/apps
+    action: CreateApp
+    auth: [admin]
+    body: AppInput
+    returns: App
+    status: 201
+    errors: [ErrValidation, ErrConflict]
+    doc: |
+      Registreert een app bij de gateway, alleen admin (de middleware geeft anderen 403). Stappen: (1) fields =
+      ValidateAppInput(req.Body); bij fouten return App{}, FieldError{Fields: fields} (400, bv. "name: ..."). (2) app :=
+      NormalizeApp(req.Body). (3) err := UpdateApps(ctx, env.Deps.KV, func(apps []App) ([]App, error) { return
+      AddApp(apps, app) }) (kv.go); een fout teruggeven (AddApp geeft ErrConflict bij een bestaande naam). (4) return app, nil.
+      Geen SQL: de lijst staat als JSON onder Redis-sleutel gateway:apps.
+  - method: GET
+    path: /api/v1/gateway/apps
+    action: ListApps
+    auth: [admin]
+    returns: "[]App"
+    errors: []
+    doc: |
+      Geeft alle geregistreerde apps gesorteerd op naam, alleen admin. apps, err := LoadApps(ctx, env.Deps.KV) (kv.go);
+      fout teruggeven; return apps (nooit nil: LoadApps geeft een lege, niet-nil slice).
+  - method: DELETE
+    path: /api/v1/gateway/apps/{name}
+    action: DeleteApp
+    auth: [admin]
+    params: {name: string}
+    status: 204
+    errors: [ErrNotFound]
+    doc: |
+      Verwijdert de app met die naam, alleen admin. Gebruik UpdateApps(ctx, env.Deps.KV, func(apps []App) ([]App, error) {
+      rest, found := RemoveApp(apps, req.Name); if !found { return nil, ErrNotFound }; return rest, nil }). Fout teruggeven.

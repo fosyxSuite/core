@@ -1,0 +1,12 @@
+# dbsizing — dimensionering van databaseclusters (alleen berekenen, niets installeren)
+- Alleen admin: GET /api/v1/databases/sizing/versions, GET .../sizing/host?host={id}, POST .../sizing/proposal.
+- Hostcapaciteit komt uit Core-hosts (features/hosts): kernen, geheugen (totaal min gebruikt), vrije opslag per opslag (totaal min gebruikt). Geen eigen Proxmox-configuratie.
+- `host` leeg of 0 = eerste geregistreerde host. Geen host: /host geeft 200 met null; /proposal geeft 409. Onbereikbaar: 503.
+- Nodes: 1 of 3+ (replicatiefactor 1 of 3); 2, 0 of negatief is 422 met vaste tekst.
+- Auto: pool = kernen min reserve, geheugen min reserve, vrij van gekozen opslag; gelijk verdeeld (gehele deling), begrensd door min en max.
+- Tekort: 422 met per resource een regel "Not enough memory: 3 GiB short" (volgorde cpu, memory, disk).
+- Manual: resources verplicht, alles > 0, minstens het minimum en samen met het aantal nodes binnen de pool.
+- Opslag leeg = meeste vrije ruimte; onbekend: "unknown storage: x"; geen opslag: "no storage available".
+- Netwerk: dhcp (standaard, bridge vmbr0) negeert IP's; static eist precies nodes unieke CIDR's en een geldige gateway.
+- Opslagen met totaal 0 gelden als niet actief en worden overgeslagen.
+- `Runtime` (hostopslag + hosts.Runtime) zit per verzoek in de context (mount.go); tests gebruiken hosts.FakeAdapter.

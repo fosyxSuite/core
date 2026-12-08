@@ -1,0 +1,35 @@
+entities:
+  InstalledModule:
+    table: installed_modules
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: Name, col: name, type: string, sql: "VARCHAR(100) NOT NULL UNIQUE"}
+      - {name: Version, col: version, type: string, sql: "VARCHAR(50) NOT NULL DEFAULT ''"}
+      - {name: InstalledAt, col: installed_at, type: time.Time}
+    ops: [list, create, delete]
+    finders:
+      - {name: GetInstalledModuleByName, by: [name], one: true}
+errors: {}
+endpoints:
+  - method: GET
+    path: /api/v1/modules
+    action: ListModules
+    auth: [admin, user]
+    returns: ModulePage
+    errors: []
+    doc: |
+      Geeft de hele catalogus met de installatiestatus. Stappen: (1) rows, err = env.Store.ListInstalledModule(ctx, 1000, 0);
+      fout teruggeven. (2) installed = InstalledSet(rows) (logic.go). (3) return BuildModulePage(CurrentCatalog(), installed)
+      (catalog.go). Items is nooit nil; Total = aantal modules in de catalogus.
+  - method: GET
+    path: /api/v1/modules/{naam}
+    action: GetModule
+    auth: [admin, user]
+    params: {naam: string}
+    returns: ModuleView
+    errors: [ErrNotFound]
+    doc: |
+      Geeft één module (zelfde velden als in de lijst). Stappen: (1) cat = CurrentCatalog(); entry, ok = FindModule(cat,
+      req.Naam) (hoofdletterongevoelig); !ok -> return ModuleView{}, ErrNotFound. (2) rows, err =
+      env.Store.ListInstalledModule(ctx, 1000, 0); fout teruggeven. (3) return BuildModuleView(cat, entry,
+      InstalledSet(rows)). Een fout van BuildModuleView teruggeven.

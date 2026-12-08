@@ -1,0 +1,34 @@
+entities: {}
+errors:
+  ErrNotAllowed: {status: 400, msg: "niet_toegestaan: Dit commando, programma of deze optie staat niet in de lijst met toegestane commando's."}
+  ErrShellMeta: {status: 400, msg: "shell_tekens: Het commando bevat shell-tekens (; | & $( > < backtick of een nieuwe regel) en is geweigerd."}
+  ErrInvalidVMID: {status: 400, msg: "ongeldig_vmid: De container-id moet een positief geheel getal van minimaal 100 zijn."}
+  ErrInvalidPath: {status: 400, msg: "ongeldig_pad: Het pad is ongeldig; gebruik een absoluut pad zonder .. en zonder speciale tekens."}
+  ErrInvalidArg: {status: 400, msg: "ongeldig_argument: Een argument is ongeldig (te lang, te veel argumenten of een NUL-teken)."}
+  ErrHostUnreachable: {status: 502, msg: "host_onbereikbaar: De Proxmox-host is niet bereikbaar of het API-token is niet geldig. Er is niets uitgevoerd."}
+  ErrNoKey: {status: 500, msg: "geen_sleutel: De encryptiesleutel voor tokens ontbreekt op de server (HOSTS_TOKEN_KEY)."}
+  ErrExecFailed: {status: 502, msg: "uitvoeren_mislukt: Het commando kon niet worden uitgevoerd in de container."}
+endpoints:
+  - method: POST
+    path: /api/v1/hosts/{id}/containers/{vmid}/exec
+    action: ExecCommand
+    auth: [admin]
+    params: {id: int64, vmid: string}
+    body: ExecInput
+    returns: ExecResult
+    status: 200
+    errors: [ErrNotAllowed, ErrShellMeta, ErrInvalidVMID, ErrInvalidArg, ErrNotFound, ErrNoKey, ErrHostUnreachable, ErrExecFailed]
+    doc: |
+      Voert één toegestaan commando uit in LXC-container {vmid} van host {id}, alleen admin. Het requestveld voor {vmid} heet Vmid
+      (req.Vmid, een string). Stappen: (1) rt, err :=
+      needRuntime(ctx) (runtime.go); fout teruggeven. (2) vmid, err := ParseVMID(req.Vmid); fout teruggeven (ErrInvalidVMID, 400).
+      (3) cmd := Command{Sub: SubExec, VMID: vmid, Program: req.Body.Program, Args: req.Body.Args}; _, err = BuildArgv(cmd); fout
+      ongewijzigd teruggeven (ErrNotAllowed, ErrShellMeta of ErrInvalidArg, allemaal 400): er is dan niets naar Proxmox gestuurd.
+      (4) h, err := rt.Hosts.GetHost(ctx, req.ID); fout teruggeven (ErrNotFound, 404). (5) conn, err := hosts.ConnFor(rt.HostsRT, h)
+      (import "fosyx-platform/features/hosts"); is errors.Is(err, hosts.ErrNoKey) dan return ExecResult{}, ErrNoKey, andere fouten
+      teruggeven. (6) cctx, cancel := context.WithTimeout(ctx, hosts.CheckTimeout); defer cancel(); err =
+      rt.HostsRT.Adapter.Check(cctx, conn); elke fout (ook een ongeldig token) geeft ErrHostUnreachable (502) en er wordt NIET
+      uitgevoerd. (7) ectx, cancel2 := context.WithTimeout(ctx, ExecTimeout); defer cancel2(); res, err := rt.Exec.Do(ectx, conn, cmd);
+      bij een fout log.Printf("dbpct: uitvoeren mislukt: %v", err) (de tekst is al gemaskeerd) en return ExecResult{}, ErrExecFailed.
+      (8) return ExecResult{ExitCode: res.ExitCode, Output: res.Output, Truncated: res.Truncated}, nil. Een exitcode ongelijk aan 0
+      is GEEN fout. Het token en andere geheimen komen nooit in een antwoord of log.

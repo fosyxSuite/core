@@ -1,0 +1,93 @@
+{
+  "paths": {
+    "/api/v1/edition": {
+      "get": {
+        "summary": "Lees de actieve editie en clustermodus van deze node",
+        "operationId": "getEdition",
+        "x-required-role": ["admin", "user"],
+        "responses": {
+          "200": {
+            "description": "Actieve editie",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/EditionView"},
+                "example": {"edition": "CE", "cluster_mode": false}
+              }
+            }
+          },
+          "401": {"description": "Bearer-token ontbreekt of is ongeldig"}
+        }
+      }
+    },
+    "/api/v1/edition/activate": {
+      "post": {
+        "summary": "Activeer Enterprise Edition voor deze node",
+        "description": "Vereist een geldig ondertekende licentiesleutel. Op een verse testinstantie met TEST_MODE=1 kan een admin TEST-VALID-KEY gebruiken voor Acme, 3 nodes en een geldigheid van één kalenderjaar, of TEST-EXPIRED-KEY voor de afwijzing expired. Bij vrije clustercapaciteit wordt cluster_mode true.",
+        "operationId": "activateEdition",
+        "x-required-role": ["admin"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["key"],
+                "properties": {"key": {"type": "string"}}
+              },
+              "examples": {
+                "geldigeTestsleutel": {"value": {"key": "TEST-VALID-KEY"}},
+                "verlopenTestsleutel": {"value": {"key": "TEST-EXPIRED-KEY"}},
+                "ongeldigeSleutel": {"value": {"key": "invalid"}}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Enterprise Edition geactiveerd",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/EditionView"},
+                "example": {"edition": "EE", "customer": "Acme", "max_nodes": 3, "cluster_mode": true, "expires_at": "2027-12-07T12:00:00Z"}
+              }
+            }
+          },
+          "400": {
+            "description": "Ongeldige JSON of afgewezen licentiesleutel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {"error": {"type": "string"}}
+                },
+                "examples": {
+                  "malformed": {"value": {"error": "license key rejected: malformed"}},
+                  "expired": {"value": {"error": "license key rejected: expired"}}
+                }
+              }
+            }
+          },
+          "401": {"description": "Bearer-token ontbreekt of is ongeldig"},
+          "403": {"description": "Alleen admins mogen activeren"},
+          "413": {"description": "Verzoekbody te groot"},
+          "500": {"description": "Interne fout bij clusteraanmelding"},
+          "503": {"description": "Licentieactivatie is niet geconfigureerd"}
+        }
+      }
+    }
+  },
+  "schemas": {
+    "EditionView": {
+      "type": "object",
+      "required": ["edition", "cluster_mode"],
+      "properties": {
+        "edition": {"type": "string", "enum": ["CE", "EE"]},
+        "cluster_mode": {"type": "boolean"},
+        "customer": {"type": "string"},
+        "max_nodes": {"type": "integer"},
+        "expires_at": {"type": "string", "format": "date-time"}
+      }
+    }
+  }
+}

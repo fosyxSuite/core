@@ -1,0 +1,118 @@
+entities:
+  Cluster:
+    table: db_clusters
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: TenantID, col: tenant_id, type: int64}
+      - {name: Name, col: name, type: string, sql: "VARCHAR(63) NOT NULL"}
+      - {name: NameLower, col: name_lower, type: string, sql: "VARCHAR(63) NOT NULL"}
+      - {name: Version, col: version, type: string, sql: "VARCHAR(20) NOT NULL"}
+      - {name: NodeCount, col: node_count, type: int}
+      - {name: ReplicationFactor, col: replication_factor, type: int}
+      - {name: Status, col: status, type: string, sql: "VARCHAR(20) NOT NULL"}
+      - {name: OwnerToken, col: owner_token, type: string, sql: "VARCHAR(100) NOT NULL DEFAULT ''"}
+      - {name: Database, col: database_name, type: string, sql: "VARCHAR(63) NOT NULL DEFAULT ''"}
+      - {name: DBUser, col: db_user, type: string, sql: "VARCHAR(63) NOT NULL DEFAULT ''"}
+      - {name: PasswordCipher, col: password_cipher, type: string, sql: "TEXT NOT NULL DEFAULT ''"}
+      - {name: CreatedAt, col: created_at, type: time.Time}
+      - {name: UpdatedAt, col: updated_at, type: time.Time}
+    ops: [list, get, create, update, delete]
+    finders:
+      - {name: ListClustersByTenant, by: [tenant_id], order: id}
+  Node:
+    table: db_nodes
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: ClusterID, col: cluster_id, type: int64}
+      - {name: Seq, col: seq, type: int}
+      - {name: ProxmoxNode, col: proxmox_node, type: string, sql: "VARCHAR(100) NOT NULL DEFAULT ''"}
+      - {name: ContainerID, col: container_id, type: int}
+      - {name: IP, col: ip, type: string, sql: "VARCHAR(64) NOT NULL DEFAULT ''"}
+      - {name: VCPU, col: vcpu, type: int}
+      - {name: MemoryMB, col: memory_mb, type: int}
+      - {name: DiskGB, col: disk_gb, type: int}
+      - {name: Status, col: status, type: string, sql: "VARCHAR(20) NOT NULL"}
+      - {name: CreatedAt, col: created_at, type: time.Time}
+    ops: [list, get, create, update, delete]
+    finders:
+      - {name: ListNodesByCluster, by: [cluster_id], order: seq}
+errors:
+  ErrInvalidClusterName: {status: 400, msg: "invalid cluster name"}
+  ErrClusterExists: {status: 409, msg: "cluster name already exists"}
+  ErrInvalidTransition: {status: 409, msg: "invalid status transition"}
+  ErrHostUnreachable: {status: 502, msg: "proxmox host unreachable"}
+  ErrContainerAction: {status: 502, msg: "container action failed"}
+  ErrBadIdentifier: {status: 400, msg: "invalid database or user name"}
+  ErrNotRunning: {status: 409, msg: "cluster is not running"}
+  ErrAlreadyExists: {status: 409, msg: "database or user already exists"}
+  ErrDatabaseAdmin: {status: 502, msg: "database administration failed"}
+endpoints:
+  - method: GET
+    path: /api/v1/databases/clusters
+    action: ListClusters
+    auth: [admin, user]
+    query: {limit: int, after: int64}
+    returns: ClusterPage
+    errors: []
+    doc: "Keyset-lijst van de clusters van de eigen tenant, geen totaal. list, err := env.Store.ListClustersByTenant(ctx, who.TenantID) (staat op ID oplopend; fout ongewijzigd teruggeven). Geef PageOf(list, req.After, ClampLimit(req.Limit)). Items is nooit nil. Geen wachtwoordgegevens in het antwoord."
+  - method: GET
+    path: /api/v1/databases/clusters/{id}
+    action: GetCluster
+    auth: [admin, user]
+    params: {id: int64}
+    returns: ClusterDetail
+    errors: [ErrNotFound]
+    doc: "Details van een cluster van de eigen tenant. c, err := env.Store.GetCluster(ctx, req.ID) (ErrNotFound doorgeven). Hoort c.TenantID niet bij who.TenantID: ErrNotFound (nooit verklappen dat hij bij een andere tenant bestaat). nodes, err := env.Store.ListNodesByCluster(ctx, c.ID). Geef ClusterDetail{ClusterView: ToClusterView(c), Nodes: ToNodeViews(nodes)}. Nooit PasswordCipher of wachtwoord teruggeven."
+  - method: POST
+    path: /api/v1/databases/clusters/{id}/start
+    action: StartCluster
+    auth: [admin]
+    params: {id: int64}
+    returns: LifecycleResult
+    status: 202
+    errors: [ErrNotFound, ErrInvalidTransition, ErrHostUnreachable, ErrContainerAction]
+    doc: "Start alle nodes van een cluster van de eigen tenant. c, err := ownCluster(ctx, env, who, req.ID) (fout ongewijzigd teruggeven); rt, err := needRuntime(ctx); return changePower(ctx, env, rt, c, OpStart)."
+  - method: POST
+    path: /api/v1/databases/clusters/{id}/stop
+    action: StopCluster
+    auth: [admin]
+    params: {id: int64}
+    returns: LifecycleResult
+    status: 202
+    errors: [ErrNotFound, ErrInvalidTransition, ErrHostUnreachable, ErrContainerAction]
+    doc: "Stopt alle nodes van een cluster van de eigen tenant. c, err := ownCluster(ctx, env, who, req.ID) (fout ongewijzigd teruggeven); rt, err := needRuntime(ctx); return changePower(ctx, env, rt, c, OpStop)."
+  - method: DELETE
+    path: /api/v1/databases/clusters/{id}
+    action: DeleteCluster
+    auth: [admin]
+    params: {id: int64}
+    errors: [ErrNotFound, ErrInvalidTransition, ErrHostUnreachable, ErrContainerAction]
+    doc: "Verwijdert een cluster van de eigen tenant met zijn containers. c, err := ownCluster(ctx, env, who, req.ID) (fout ongewijzigd teruggeven); rt, err := needRuntime(ctx); return removeCluster(ctx, env, rt, c)."
+  - method: POST
+    path: /api/v1/databases/clusters/{id}/nodes/{node}/start
+    action: StartNode
+    auth: [admin]
+    params: {id: int64, node: int64}
+    returns: NodeLifecycleResult
+    status: 202
+    errors: [ErrNotFound, ErrInvalidTransition, ErrHostUnreachable, ErrContainerAction]
+    doc: "Start één node van een cluster van de eigen tenant. c, err := ownCluster(ctx, env, who, req.ID) (fout ongewijzigd teruggeven); rt, err := needRuntime(ctx); return changeNodePower(ctx, env, rt, c, req.Node, OpStart)."
+  - method: POST
+    path: /api/v1/databases/clusters/{id}/nodes/{node}/stop
+    action: StopNode
+    auth: [admin]
+    params: {id: int64, node: int64}
+    returns: NodeLifecycleResult
+    status: 202
+    errors: [ErrNotFound, ErrInvalidTransition, ErrHostUnreachable, ErrContainerAction]
+    doc: "Stopt één node van een cluster van de eigen tenant. c, err := ownCluster(ctx, env, who, req.ID) (fout ongewijzigd teruggeven); rt, err := needRuntime(ctx); return changeNodePower(ctx, env, rt, c, req.Node, OpStop)."
+  - method: POST
+    path: /api/v1/databases/clusters/{id}/databases
+    action: CreateClusterDatabase
+    auth: [admin]
+    params: {id: int64}
+    body: CreateDatabaseInput
+    returns: DatabaseCredentials
+    status: 201
+    errors: [ErrNotFound, ErrBadIdentifier, ErrNotRunning, ErrAlreadyExists, ErrDatabaseAdmin]
+    doc: "Maakt een database met eigenaar aan op een cluster van de eigen tenant. c, err := ownCluster(ctx, env, who, req.ID) (fout ongewijzigd teruggeven); rt, err := needRuntime(ctx); return provisionDatabase(ctx, env, rt, c, req.Body). Het wachtwoord staat alleen in het antwoord."

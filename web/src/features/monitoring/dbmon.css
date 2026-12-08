@@ -1,0 +1,16 @@
+/* Databasepaneel in Monitoring: huisstijl 'Mijn werkplek'. Geen animaties. */
+.mdb-section { display: grid; gap: 1rem; margin-top: 1rem; }
+.mdb-heading { font-family: var(--display, Georgia, serif); font-weight: 400; font-size: clamp(1.5rem, 3vw, 2.2rem); letter-spacing: -.03em; margin: 0; }
+.mdb-body { display: grid; gap: 1rem; }
+.mdb-title { font-family: var(--display, Georgia, serif); font-weight: 400; font-size: 1.35rem; margin: 0; }
+.mdb-nodes { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-wrap: wrap; gap: .6rem; }
+.mdb-node { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .35rem .85rem; border: 1px solid var(--line, #c9d4cf); border-radius: 2rem; background: var(--fosyx-color-background, #faf9f5); }
+.mdb-node-name { font-weight: 650; }
+.mdb-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; }
+.mdb-spark { margin: 0; padding: .75rem; border-radius: .85rem; background: var(--tint, #e2f0eb); min-width: 0; display: grid; gap: .5rem; }
+.mdb-spark figcaption { font-size: .9rem; font-weight: 650; color: var(--fosyx-color-text, #172438); }
+.mdb-spark svg { width: 100%; height: 3.5rem; display: block; background: var(--fosyx-color-surface, #fff); border-radius: .5rem; }
+.mdb-line { stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mdb-cpu { stroke: var(--fosyx-color-primary, #5928a2); }
+.mdb-mem { stroke: var(--fosyx-color-secondary, #00615a); }
+.mdb-disk { stroke: var(--fosyx-color-error, #a12842); }

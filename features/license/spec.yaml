@@ -1,0 +1,55 @@
+entities: {}
+errors:
+  ErrValidation: {status: 400, msg: "validation failed"}
+  ErrNotConfigured: {status: 503, msg: "license issuing is not configured: set LICENSE_PRIVATE_KEY to the path of a PEM private key file or to the PEM value itself"}
+endpoints:
+  - method: POST
+    path: /api/v1/licenses
+    action: IssueLicense
+    auth: [admin]
+    body: CreateLicenseInput
+    returns: LicenseView
+    status: 201
+    errors: [ErrValidation, ErrNotConfigured]
+    doc: |
+      Geeft een getekende licentiesleutel uit. Stappen: (1) fields = ValidateCreateLicense(req.Body, env.Now()) (logic_issue.go);
+      bij fouten return FieldError{Fields: fields} (400 met uitleg per veld). (2) value = LookupEnv("LICENSE_PRIVATE_KEY")
+      (types.go); priv, err = LoadPrivateKey(value, ReadFile); bij een fout return ErrNotConfigured (503). (3) keyID, err =
+      NewKeyID(RandSource); payload, err = BuildPayload(IssueInput{Customer: req.Body.Customer, Expires: req.Body.ExpiresAt,
+      MaxNodes: req.Body.MaxNodes}, env.Now().UTC(), keyID); key, err = Sign(priv, payload). (4) rec = NewLicenseRecord(payload, key);
+      createLicense(ctx, env.Deps.KV, &rec) (kvstore.go; zet rec.ID). (5) return ToLicenseView(rec, env.Now()).
+  - method: GET
+    path: /api/v1/licenses
+    action: ListLicenses
+    auth: [admin]
+    query: {limit: int, offset: int}
+    returns: LicensePage
+    errors: [ErrValidation]
+    doc: |
+      Pagina met uitgegeven licenties, nieuwste eerst, zonder privésleutel. Stappen: (1) limit, offset, fields =
+      ValidatePaging(req.Limit, req.Offset); bij fouten return FieldError{Fields: fields}. (2) recs, total, err =
+      listLicenses(ctx, env.Deps.KV, limit, offset) (kvstore.go). (3) zet elke rec om met ToLicenseView(rec, env.Now()) naar een
+      []LicenseView (niet-nil). (4) return PageLicenses(views, total, limit, offset).
+  - method: GET
+    path: /api/v1/licenses/{id}
+    action: GetLicense
+    auth: [admin]
+    params: {id: int64}
+    returns: LicenseView
+    errors: [ErrNotFound]
+    doc: |
+      (1) rec, err = loadLicense(ctx, env.Deps.KV, req.ID) (kvstore.go; onbekend geeft ErrNotFound; fout teruggeven).
+      (2) return ToLicenseView(rec, env.Now()).
+  - method: POST
+    path: /api/v1/licenses/{id}/revoke
+    action: RevokeLicense
+    auth: [admin]
+    params: {id: int64}
+    returns: LicenseView
+    status: 200
+    errors: [ErrNotFound]
+    doc: |
+      Registreert dat een licentie is ingetrokken (alleen een registratie; offline verificatie kent geen intrekking).
+      (1) rec, err = loadLicense(ctx, env.Deps.KV, req.ID); fout teruggeven (ErrNotFound blijft). (2) rec = RevokeRecord(rec, env.Now())
+      (houdt een eerdere RevokedAt vast, dus twee keer intrekken is geen fout). (3) saveLicense(ctx, env.Deps.KV, rec); fout
+      teruggeven. (4) return ToLicenseView(rec, env.Now()).

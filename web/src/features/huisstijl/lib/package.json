@@ -1,0 +1,10 @@
+{
+  "name": "@fosyx/huisstijl",
+  "version": "1.0.0",
+  "description": "Gedeelde Fosyx UI-bibliotheek: kopbalk, app-menu, gebruikersmenu, zijmenu, knoppen, formulieren, tabellen, meldingen en lege toestanden.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "index.ts",
+  "files": ["index.ts", "components.css", "components.ts", "menu.ts", "icons.ts", "dom.ts", "load.ts", "THIRD_PARTY.md"],
+  "dependencies": {}
+}

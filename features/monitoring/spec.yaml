@@ -1,0 +1,30 @@
+entities:
+  AppState:
+    table: monitoring_states
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: HostID, col: host_id, type: int64}
+      - {name: App, col: app, type: string, sql: "VARCHAR(100) NOT NULL"}
+      - {name: Healthy, col: healthy, type: bool}
+      - {name: UpdatedAt, col: updated_at, type: time.Time}
+    ops: [list, create, update]
+    finders:
+      - {name: GetAppStateByHostApp, by: [host_id, app], one: true}
+errors: {}
+endpoints:
+  - method: GET
+    path: /api/v1/monitoring
+    action: GetMonitoring
+    auth: [admin]
+    returns: "[]HostMonitor"
+    errors: []
+    doc: |
+      Meet alle hosts en geeft per host de applicaties en de databaseclusters, alleen admin. Stappen: (1) rt, err := needRuntime(ctx); fout
+      teruggeven. (2) refs, err := rt.Source.Hosts(ctx); fout teruggeven. (3) mods, err := rt.Source.Modules(ctx); bij een fout
+      log.Printf (zonder gegevens) en mods = nil: de meting gaat door. (4) tenant := outbox.TenantKey(ctx, who)
+      (import "fosyx-platform/features/outbox"). (5) out := []HostMonitor{} (nooit nil). Voor elke ref:
+      hm := MeasureHost(ctx, rt, ref, mods); als hm.Status == HostOnline dan
+      RecordTransitions(ctx, env, rt, tenant, ref, hm.Applicaties); een fout daarvan alleen loggen (log.Printf), nooit teruggeven.
+      Voeg hm toe aan out. (6) return AttachDatabases(ctx, rt, who.TenantID, out), nil (databases.go: zet per host de
+      databaseclusters met cluster- en nodestatus; nooit null, ook zonder bron of bij een fout). Een onbereikbare host is GEEN fout: hij
+      staat met status "onbereikbaar" in de lijst. Zonder hosts is het antwoord een lege lijst.

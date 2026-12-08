@@ -1,0 +1,53 @@
+entities:
+  ModuleDatabase:
+    table: moddb_databases
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: Module, col: module, type: string, sql: "VARCHAR(100) NOT NULL UNIQUE"}
+      - {name: DBName, col: db_name, type: string, sql: "VARCHAR(63) NOT NULL"}
+      - {name: RoleName, col: role_name, type: string, sql: "VARCHAR(63) NOT NULL"}
+      - {name: Status, col: status, type: string, sql: "VARCHAR(20) NOT NULL"}
+      - {name: Fresh, col: fresh, type: bool}
+      - {name: CreatedAt, col: created_at, type: time.Time}
+      - {name: UpdatedAt, col: updated_at, type: time.Time}
+    ops: [get, create, update, delete]
+    finders:
+      - {name: GetModuleDatabaseByModule, by: [module], one: true}
+errors:
+  ErrInvalidModule: {status: 400, msg: "module_ongeldig: De modulenaam is ongeldig voor een databasenaam."}
+  ErrInvalidAction: {status: 400, msg: "actie_ongeldig: Kies actie=bewaren of actie=verwijderen."}
+  ErrNotConfirmed: {status: 400, msg: "bevestiging_ontbreekt: Bevestig met bevestig=true; er is niets gewijzigd."}
+  ErrDatabaseExists: {status: 409, msg: "database_bestaat: De database of rol van deze module bestaat al en wordt niet overschreven."}
+  ErrAdminFailed: {status: 502, msg: "database_beheer_mislukt: De database of rol kon niet worden aangemaakt of verwijderd."}
+endpoints:
+  - method: POST
+    path: /api/v1/modules/{naam}/database
+    action: ReserveDatabase
+    auth: [admin]
+    params: {naam: string}
+    returns: DatabaseView
+    status: 201
+    errors: [ErrInvalidModule, ErrDatabaseExists]
+    doc: |
+      Reserveert de database-administratie voor module {naam}; er wordt hier GEEN SQL uitgevoerd en er komt GEEN
+      wachtwoord in het antwoord. Stappen: (1) key := moduleKey(req.Naam); db, err := ModuleDBName(req.Naam); fout
+      teruggeven (ErrInvalidModule). (2) rec, err := env.Store.GetModuleDatabaseByModule(ctx, key); ErrNotFound is
+      "geen record", een andere fout teruggeven. (3) Geen record: maak ModuleDatabase{Module: key, DBName: db,
+      RoleName: db, Status: StatusInstalleren, Fresh: true, CreatedAt/UpdatedAt: env.Now()} met CreateModuleDatabase en
+      geef ToView terug. (4) Status StatusInstalleren: geef het bestaande record ongewijzigd als view terug
+      (idempotent). (5) Status StatusBewaard: zet Status op StatusInstalleren en Fresh op false, UpdatedAt, update,
+      geef view. (6) Status StatusActief: ErrDatabaseExists.
+  - method: DELETE
+    path: /api/v1/modules/{naam}/database
+    action: RemoveModuleDatabase
+    auth: [admin]
+    params: {naam: string}
+    query: {actie: string, bevestig: bool}
+    errors: [ErrInvalidModule, ErrInvalidAction, ErrNotConfirmed, ErrNotFound, ErrAdminFailed]
+    doc: |
+      Bewaart of verwijdert de database van module {naam}, alleen met bevestig=true. Stappen: (1) action, err :=
+      ParseAction(req.Actie); fout teruggeven (ErrInvalidAction). (2) !req.Bevestig: return ErrNotConfirmed (er
+      gebeurt niets). (3) _, err = ModuleDBName(req.Naam); fout teruggeven. (4) _, err =
+      env.Store.GetModuleDatabaseByModule(ctx, moduleKey(req.Naam)); ErrNotFound en andere fouten teruggeven. (5) rt :=
+      needRuntime(ctx); svc := rt.Service(env). (6) action == ActionDelete: return svc.RemoveDatabase(ctx, req.Naam);
+      anders return svc.ReleaseDatabase(ctx, req.Naam). Het wachtwoord komt nooit in een antwoord of log.

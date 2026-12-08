@@ -1,0 +1,64 @@
+.setup-help {
+  margin: var(--fosyx-space-4, 1rem) 0;
+  padding: .75rem 1rem;
+  border: 1px solid var(--line, #c9d4cf);
+  border-radius: .65rem;
+  background: var(--tint, #e2f0eb);
+}
+.setup-help > summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  cursor: pointer;
+  font-family: var(--display, Georgia, serif);
+  font-size: 1.15rem;
+  color: var(--fosyx-color-secondary, #00615a);
+  transition: color .15s ease;
+}
+.setup-help > summary:hover { color: var(--fosyx-color-text, #172438); }
+.setup-help > summary:focus-visible { outline: 3px solid var(--fosyx-color-primary, #5928a2); outline-offset: 3px; }
+.setup-part { margin-top: var(--fosyx-space-4, 1rem); }
+.setup-part h3 { font-size: 1rem; margin: 0 0 .5rem; }
+.setup-steps, .setup-fields { margin: 0; padding-inline-start: 1.4rem; display: grid; gap: .4rem; }
+.setup-cmd { display: grid; gap: .5rem; }
+.setup-code {
+  margin: 0;
+  padding: .85rem 1rem;
+  overflow-x: auto;
+  white-space: pre;
+  font: .875rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #e8f1ee;
+  background: #172438;
+  border-radius: .5rem;
+  border: 1px solid var(--line, #c9d4cf);
+}
+.setup-code:focus-visible { outline: 3px solid var(--fosyx-color-primary, #5928a2); outline-offset: 2px; }
+.setup-bar { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.setup-copy {
+  min-height: 2.75rem;
+  padding: .5rem 1.1rem;
+  font: 650 .95rem/1.35 var(--fosyx-font-sans, system-ui, sans-serif);
+  color: #fff;
+  background: var(--fosyx-color-primary, #5928a2);
+  border: 0;
+  border-radius: 2rem;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+.setup-copy:hover { background: var(--fosyx-color-secondary, #00615a); }
+.setup-copy:focus-visible { outline: 3px solid var(--fosyx-color-primary, #5928a2); outline-offset: 3px; }
+.setup-copied { font-size: .9rem; color: var(--fosyx-color-success, #176047); }
+.setup-hint {
+  margin: .5rem 0 0;
+  padding: .7rem .85rem;
+  border-radius: .65rem;
+  background: #fff0f3;
+  color: var(--fosyx-color-error, #a12842);
+  border: 1px solid var(--line, #c9d4cf);
+}
+.setup-repair { margin-top: var(--fosyx-space-4, 1rem); display: grid; gap: .5rem; }
+.setup-repair h3, .setup-note { margin: 0; }
+.setup-note { color: var(--fosyx-color-text-muted, #4f6075); }
+@media (prefers-reduced-motion: reduce) {
+  .setup-help > summary, .setup-copy { transition: none; }
+}

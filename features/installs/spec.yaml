@@ -1,0 +1,68 @@
+entities:
+  Installation:
+    table: installations
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: Module, col: module, type: string, sql: "VARCHAR(100) NOT NULL"}
+      - {name: Version, col: version, type: string, sql: "VARCHAR(50) NOT NULL"}
+      - {name: HostID, col: host_id, type: int64}
+      - {name: Status, col: status, type: string, sql: "VARCHAR(20) NOT NULL"}
+      - {name: Step, col: step, type: string, sql: "VARCHAR(40) NOT NULL DEFAULT ''"}
+      - {name: Progress, col: progress, type: int}
+      - {name: VMID, col: vmid, type: int64}
+      - {name: RowCreated, col: row_created, type: bool}
+      - {name: LogJSON, col: log_json, type: string, sql: "TEXT NOT NULL DEFAULT ''"}
+      - {name: CreatedAt, col: created_at, type: time.Time}
+      - {name: UpdatedAt, col: updated_at, type: time.Time}
+    ops: [get, create, update]
+    finders:
+      - {name: ListInstallationsByModule, by: [module], order: id}
+errors:
+  ErrValidation: {status: 400, msg: "validation failed"}
+  ErrModuleUnknown: {status: 404, msg: "module_onbekend: De module staat niet in de modulecatalogus."}
+  ErrVersionUnknown: {status: 404, msg: "versie_onbekend: Deze versie van de module staat niet in de modulecatalogus."}
+  ErrHostUnknown: {status: 404, msg: "host_onbekend: De Proxmox-host is niet geregistreerd."}
+  ErrQueueDown: {status: 503, msg: "wachtrij_niet_beschikbaar: De installatie kon niet in de wachtrij worden gezet. Probeer het later opnieuw."}
+  ErrMVPNotReady: {status: 409, msg: "mvp_niet_klaar: Deze module is nog niet beschikbaar om te installeren (binnenkort beschikbaar)."}
+endpoints:
+  - method: POST
+    path: /api/v1/modules/{naam}/install
+    action: StartInstall
+    auth: [admin]
+    params: {naam: string}
+    body: InstallInput
+    returns: InstallStarted
+    status: 202
+    errors: [ErrValidation, ErrModuleUnknown, ErrVersionUnknown, ErrHostUnknown, ErrQueueDown, ErrMVPNotReady]
+    doc: |
+      Start een installatie van module {naam} als achtergrondtaak, alleen admin. Stappen: (1) rt, err := needRuntime(ctx)
+      (runtime.go); fout teruggeven. (2) fields := ValidateInstallInput(req.Body); len(fields) > 0: return InstallStarted{},
+      FieldError{Fields: fields}. (3) entry, ok := modules.FindModule(modules.CurrentCatalog(), req.Naam); !ok: return
+      InstallStarted{}, ErrModuleUnknown. !entry.MVPKlaar: return InstallStarted{}, ErrMVPNotReady (er wordt niets opgeslagen
+      of in de wachtrij gezet). strings.TrimSpace(req.Body.Versie) != entry.Versie: return InstallStarted{},
+      ErrVersionUnknown. (4) hs, err := rt.Hosts.ListHost(ctx, 100, 0); fout teruggeven. host, ok := ResolveHost(hs,
+      string(req.Body.Host)); !ok: return InstallStarted{}, ErrHostUnknown. Tot hier wordt NIETS opgeslagen. (5)
+      startMu.Lock(); defer startMu.Unlock() (runtime.go). list, err := env.Store.ListInstallationsByModule(ctx, entry.Naam);
+      fout teruggeven. act, ok := FindActive(list, host.ID); ok: return InstallStarted{ID: act.ID, Status: act.Status,
+      Bestaand: true}, nil (geen tweede container; de mount-laag maakt er HTTP 200 van). (6) now := env.Now(); inst :=
+      Installation{Module: entry.Naam, Version: entry.Versie, HostID: host.ID, Status: StatusWacht, CreatedAt: now,
+      UpdatedAt: now, LogJSON: AppendLog("", LogLine{Tijd: now, Niveau: LevelInfo, Tekst: "Installatie staat in de
+      wachtrij"})}; env.Store.CreateInstallation(ctx, &inst); fout teruggeven. (7) err = rt.Queue.Push(ctx, inst.ID); bij
+      een fout: inst.Status = StatusMislukt; inst.UpdatedAt = now; inst.LogJSON = AppendLog(inst.LogJSON, LogLine{Tijd: now,
+      Niveau: LevelError, Tekst: "Wachtrij niet beschikbaar: " + err.Error()}); env.Store.UpdateInstallation(ctx, &inst)
+      (fout negeren); return InstallStarted{}, ErrQueueDown. (8) return InstallStarted{ID: inst.ID, Status: StatusWacht}, nil.
+  - method: GET
+    path: /api/v1/modules/{naam}/install
+    action: GetInstall
+    auth: [admin]
+    params: {naam: string}
+    query: {id: int}
+    returns: "*InstallView"
+    errors: [ErrModuleUnknown, ErrNotFound]
+    doc: |
+      Geeft status, voortgang, huidige stap en log van een installatie van module {naam}, alleen admin. Zonder query id de
+      nieuwste, met id die ene. Stappen: (1) entry, ok := modules.FindModule(modules.CurrentCatalog(), req.Naam); !ok: return
+      nil, ErrModuleUnknown. (2) list, err := env.Store.ListInstallationsByModule(ctx, entry.Naam); fout teruggeven. (3)
+      inst, ok := LatestInstallation(list, int64(req.ID)); !ok: is req.ID > 0 dan return nil, ErrNotFound (een opgevraagde id
+      die niet bij deze module hoort), anders return nil, nil (nog nooit geïnstalleerd: 200 met null). (4) v := ToView(inst);
+      return &v, nil.

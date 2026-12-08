@@ -1,0 +1,23 @@
+/* Operaties: huisstijl 'Mijn werkplek'. Geen animaties; overgangen hooguit 150 ms. */
+.ops-page { display: grid; gap: var(--fosyx-space-4, 1rem); max-width: 72rem; }
+.ops-page h1 { font-family: var(--display, Georgia, serif); font-weight: 400; letter-spacing: -.04em; font-size: clamp(2rem, 5vw, 3.2rem); margin: 0; }
+.ops-page h2 { font-family: var(--display, Georgia, serif); font-weight: 400; font-size: 1.5rem; margin: 0 0 .75rem; }
+.ops-card { background: var(--fosyx-color-surface, #fff); border: 1px solid var(--line, #c9d4cf); border-radius: var(--fosyx-radius-lg, 1.25rem); padding: clamp(1rem, 3vw, 1.75rem); box-shadow: var(--fosyx-shadow-sm, 0 3px 12px #163a3010); min-width: 0; }
+.ops-head { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+.ops-meta, .ops-note { color: var(--fosyx-color-text-muted, #4f6075); font-size: .95rem; margin: .25rem 0 0; overflow-wrap: anywhere; }
+.ops-badge { display: inline-block; font-size: .9rem; font-weight: 650; padding: .2rem .75rem; border-radius: 2rem; background: #edf0ed; color: #36453f; }
+.ops-badge[data-status="DONE"] { background: #e8f4ec; color: var(--fosyx-color-success, #176047); }
+.ops-badge[data-status="FAILED"] { background: #fff0f3; color: var(--fosyx-color-error, #a12842); }
+.ops-badge[data-status="RUNNING"] { background: var(--tint, #e2f0eb); color: var(--fosyx-color-secondary, #00615a); }
+.ops-bar { height: .75rem; border-radius: 1rem; background: var(--tint, #e2f0eb); overflow: hidden; margin-top: .5rem; }
+.ops-bar > span { display: block; height: 100%; background: var(--fosyx-color-secondary, #00615a); transition: width 150ms ease-out; }
+.ops-bar[data-status="FAILED"] > span { background: var(--fosyx-color-error, #a12842); }
+.ops-reason { margin: .75rem 0 0; padding: .7rem .85rem; border-radius: .65rem; background: #fff0f3; color: var(--fosyx-color-error, #a12842); overflow-wrap: anywhere; }
+.ops-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.ops-step { border: 1px solid var(--line, #c9d4cf); border-radius: .85rem; padding: .85rem 1rem; display: grid; gap: .5rem; }
+.ops-step-head { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+.ops-step-name { font-weight: 650; overflow-wrap: anywhere; }
+.ops-logs { list-style: none; margin: 0; padding: .6rem .75rem; display: grid; gap: .25rem; background: var(--fosyx-color-background, #faf9f5); border-radius: .65rem; font: .875rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+.ops-logs li[data-level="error"] { color: var(--fosyx-color-error, #a12842); }
+.ops-actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.ops-form { display: grid; gap: 1rem; max-width: 34rem; }

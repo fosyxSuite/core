@@ -1,0 +1,94 @@
+entities:
+  Tenant:
+    table: tenants
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: Name, col: name, type: string, sql: "VARCHAR(100) NOT NULL"}
+      - {name: Slug, col: slug, type: string, sql: "VARCHAR(63) NOT NULL UNIQUE"}
+      - {name: Domain, col: domain, type: string, sql: "VARCHAR(255) NOT NULL DEFAULT ''"}
+      - {name: Status, col: status, type: string, sql: "VARCHAR(20) NOT NULL DEFAULT 'active'"}
+      - {name: CreatedAt, col: created_at, type: time.Time}
+    ops: [list, get, create, update]
+    finders:
+      - {name: GetTenantBySlug, by: [slug], one: true}
+      - {name: GetTenantByDomain, by: [domain], one: true}
+errors:
+  ErrValidation: {status: 400, msg: "validation failed"}
+  ErrConflict: {status: 409, msg: "slug or domain already exists"}
+  ErrForbidden: {status: 403, msg: "forbidden"}
+  ErrDefaultTenant: {status: 409, msg: "the default tenant cannot be blocked"}
+endpoints:
+  - method: POST
+    path: /api/v1/tenants
+    action: CreateTenant
+    auth: [admin]
+    body: CreateTenantInput
+    returns: TenantView
+    status: 201
+    errors: [ErrValidation, ErrConflict, ErrForbidden]
+    doc: |
+      Maakt een tenant aan. Stappen: (1) requirePlatformAdmin(ctx, env, who) (access.go); fout teruggeven (ErrForbidden).
+      (2) fields = ValidateNewTenant(req.Body); bij fouten return FieldError{Fields: fields} (400, bv. "slug: ...").
+      (3) slug = NormalizeSlug(req.Body.Slug), domain = NormalizeDomain(req.Body.Domain). env.Store.GetTenantBySlug(ctx, slug):
+      gevonden -> ErrConflict; andere fout dan errors.Is(err, ErrNotFound) -> die fout teruggeven.
+      (4) Is domain niet leeg: env.Store.GetTenantByDomain(ctx, domain): gevonden -> ErrConflict; andere fout dan ErrNotFound -> teruggeven.
+      (5) t := NewTenant(req.Body, env.Now()) (logic.go); env.Store.CreateTenant(ctx, &t); return ToTenantView(t) (status "active").
+  - method: GET
+    path: /api/v1/tenants
+    action: ListTenants
+    auth: [admin]
+    query: {limit: int, offset: int}
+    returns: TenantPage
+    errors: [ErrValidation, ErrForbidden]
+    doc: |
+      Pagina van tenants. Stappen: (1) requirePlatformAdmin(ctx, env, who); fout teruggeven. (2) limit, offset, fields =
+      ValidatePaging(req.Limit, req.Offset); bij fouten return FieldError{Fields: fields}. (3) items = env.Store.ListTenant(ctx,
+      limit, offset), total = env.Store.CountTenant(ctx). (4) return PageTenants(items, total, limit, offset).
+  - method: GET
+    path: /api/v1/tenants/{id}
+    action: GetTenant
+    auth: [admin]
+    params: {id: int64}
+    returns: TenantView
+    errors: [ErrNotFound, ErrForbidden]
+    doc: |
+      (1) requirePlatformAdmin(ctx, env, who); fout teruggeven. (2) t = env.Store.GetTenant(ctx, req.ID) (ErrNotFound blijft
+      ErrNotFound). (3) return ToTenantView(t).
+  - method: PATCH
+    path: /api/v1/tenants/{id}
+    action: UpdateTenant
+    auth: [admin]
+    params: {id: int64}
+    body: UpdateTenantInput
+    returns: TenantView
+    errors: [ErrNotFound, ErrValidation, ErrConflict, ErrForbidden]
+    doc: |
+      Wijzigt naam en/of domein. Stappen: (1) requirePlatformAdmin(ctx, env, who); fout teruggeven. (2) t =
+      env.Store.GetTenant(ctx, req.ID) (ErrNotFound blijft). (3) fields = ValidateTenantUpdate(req.Body); bij fouten return
+      FieldError{Fields: fields}. (4) Is req.Body.Domain gezet: d = NormalizeDomain(*req.Body.Domain); is d niet leeg en
+      d != t.Domain: env.Store.GetTenantByDomain(ctx, d): gevonden met ander ID -> ErrConflict; andere fout dan ErrNotFound
+      -> teruggeven. (5) updated = ApplyTenantUpdate(t, req.Body); env.Store.UpdateTenant(ctx, &updated); return ToTenantView(updated).
+  - method: POST
+    path: /api/v1/tenants/{id}/block
+    action: BlockTenant
+    auth: [admin]
+    params: {id: int64}
+    returns: TenantView
+    status: 200
+    errors: [ErrNotFound, ErrDefaultTenant, ErrForbidden]
+    doc: |
+      Blokkeert een tenant. Stappen: (1) requirePlatformAdmin(ctx, env, who); fout teruggeven. (2) t =
+      env.Store.GetTenant(ctx, req.ID) (ErrNotFound blijft). (3) CheckBlockable(t) (logic.go): fout teruggeven (ErrDefaultTenant,
+      de tenant blijft dan actief). (4) t.Status = StatusBlocked; env.Store.UpdateTenant(ctx, &t). (5)
+      auth.RevokeTenantSessions(ctx, env.Deps.KV, t.ID) (fout teruggeven). (6) return ToTenantView(t). Al geblokkeerd is geen fout.
+  - method: POST
+    path: /api/v1/tenants/{id}/unblock
+    action: UnblockTenant
+    auth: [admin]
+    params: {id: int64}
+    returns: TenantView
+    status: 200
+    errors: [ErrNotFound, ErrForbidden]
+    doc: |
+      Heft de blokkade op. (1) requirePlatformAdmin(ctx, env, who); fout teruggeven. (2) t = env.Store.GetTenant(ctx, req.ID)
+      (ErrNotFound blijft). (3) t.Status = StatusActive; env.Store.UpdateTenant(ctx, &t). (4) return ToTenantView(t).

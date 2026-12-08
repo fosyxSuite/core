@@ -1,0 +1,41 @@
+entities: {}
+errors:
+  ErrInvalidNodes: {status: 422, msg: "invalid node count"}
+  ErrInvalidSizing: {status: 422, msg: "invalid sizing request"}
+  ErrInsufficientCapacity: {status: 422, msg: "host capacity too low"}
+  ErrNotConfigured: {status: 409, msg: "no host registered"}
+  ErrHostUnavailable: {status: 503, msg: "host capacity unavailable"}
+endpoints:
+  - method: GET
+    path: /api/v1/databases/sizing/versions
+    action: ListSupportedVersions
+    auth: [admin]
+    returns: "[]string"
+    errors: []
+    doc: "Geeft de versies van de ingebouwde YugabyteDB-catalogus: ybcatalog.Versions() (package fosyx-platform/features/ybcatalog), ongewijzigd, nieuwste eerst (de wizard kiest het eerste item als standaard). Gebruik NIET SupportedVersions(). Geen opslag, hostverbinding, sortering of filtering."
+  - method: GET
+    path: /api/v1/databases/sizing/host
+    action: GetHostCapacity
+    auth: [admin]
+    query: {host: int64}
+    returns: "*HostCapacity"
+    errors: [ErrNotFound, ErrHostUnavailable]
+    doc: "Geeft de capaciteit van Core-host req.Host (0 = eerste host), of nil (200 met null) als er geen host is geregistreerd: geef LoadHostIfConfigured(ctx, req.Host) (host.go) ongewijzigd terug; fouten (ErrNotFound bij onbekende host, ErrHostUnavailable bij onbereikbaar) ook ongewijzigd. Geen ErrNotConfigured."
+  - method: POST
+    path: /api/v1/databases/sizing/proposal
+    action: ProposeSizing
+    auth: [admin]
+    body: ProposalInput
+    returns: Proposal
+    status: 200
+    errors: [ErrInvalidNodes, ErrInvalidSizing, ErrInsufficientCapacity, ErrNotConfigured, ErrNotFound, ErrHostUnavailable]
+    doc: |
+      Geeft een dimensioneringsvoorstel zonder iets te installeren. Stappen, elke fout ongewijzigd teruggeven:
+      rf, err := ValidateNodes(Body.Nodes). pol, err := MergePolicy(Body.Policy). netw, err := ValidateNetwork(Body.Network, Body.Nodes).
+      host, err := LoadHost(ctx, Body.Host) (host.go). st, err := ChooseStorage(host.Storages, Body.Storage). pool := PoolOf(host, st, pol).
+      Mode: Body.Mode leeg of "auto" -> mode = ModeAuto, per, err := AutoSize(pool, Body.Nodes, pol).
+      "manual" -> Body.Resources mag niet nil zijn (anders &SizingError{Base: ErrInvalidSizing, Msg: "resources are required for manual mode"}),
+      err := CheckManual(*Body.Resources, Body.Nodes, pool), daarna err := CheckManualMin(*Body.Resources, pol.Min), per = *Body.Resources.
+      Andere mode -> &SizingError{Base: ErrInvalidSizing, Msg: "mode must be auto or manual"}.
+      Geef Proposal{Nodes: Body.Nodes, ReplicationFactor: rf, Mode: mode, PerNode: per, Storage: st.Name, Network: netw,
+      Warnings: []string{SingleHostWarning}, Host: host}.

@@ -1,0 +1,21 @@
+/* Monitoring: huisstijl 'Mijn werkplek'. Geen animaties; overgangen hooguit 150 ms. */
+.mon-page { display: grid; gap: var(--fosyx-space-4, 1rem); max-width: 72rem; }
+.mon-page h1 { font-family: var(--display, Georgia, serif); font-weight: 400; letter-spacing: -.04em; font-size: clamp(2rem, 5vw, 3.2rem); margin: 0; }
+.mon-panel { display: grid; gap: 1rem; }
+.mon-card { background: var(--fosyx-color-surface, #fff); border: 1px solid var(--line, #c9d4cf); border-radius: var(--fosyx-radius-lg, 1.25rem); padding: clamp(1rem, 3vw, 1.75rem); box-shadow: var(--fosyx-shadow-sm, 0 3px 12px #163a3010); min-width: 0; }
+.mon-head { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; margin-bottom: .75rem; }
+.mon-head h2 { font-family: var(--display, Georgia, serif); font-weight: 400; font-size: 1.5rem; margin: 0; }
+.mon-alert { background: #fff0f3; color: var(--fosyx-color-error, #a12842); border: 1px solid var(--fosyx-color-error, #a12842); border-radius: .65rem; padding: .8rem 1rem; font-weight: 650; }
+.mon-badge { display: inline-block; font-size: .85rem; font-weight: 650; padding: .15rem .65rem; border-radius: 2rem; background: #edf0ed; color: #36453f; white-space: nowrap; transition: background-color 150ms ease-out; }
+.mon-badge[data-level="ok"] { background: #e8f4ec; color: var(--fosyx-color-success, #176047); }
+.mon-badge[data-level="bad"] { background: #a12842; color: #fff; }
+.mon-scroll { overflow-x: auto; }
+.mon-table { width: 100%; border-collapse: collapse; min-width: 44rem; }
+.mon-table th, .mon-table td { text-align: start; padding: .7rem .5rem; border-bottom: 1px solid var(--line, #c9d4cf); vertical-align: middle; }
+.mon-table th { color: var(--fosyx-color-text-muted, #4f6075); font-size: .875rem; font-weight: 600; }
+.mon-table tr[data-bad="true"] td { background: #fff7f8; }
+.mon-table tr[data-bad="true"] td:first-child { box-shadow: inset 4px 0 0 var(--fosyx-color-error, #a12842); }
+.mon-note { color: var(--fosyx-color-text-muted, #4f6075); font-size: .95rem; margin: 0; }
+.mon-empty { background: var(--tint, #e2f0eb); border-radius: var(--fosyx-radius-lg, 1.25rem); padding: 2.5rem 1rem; text-align: center; display: grid; gap: .5rem; font-family: var(--display, Georgia, serif); font-size: 1.5rem; }
+.mon-empty .mon-note { font-family: var(--fosyx-font-sans, system-ui, sans-serif); font-size: .95rem; }
+@media (prefers-reduced-motion: reduce) { .mon-badge { transition: none; } }

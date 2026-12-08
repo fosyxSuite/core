@@ -1,0 +1,12 @@
+# hosttoken — Proxmox-token met één knop aanmaken
+- `POST /api/v1/hosts/token-setup` (alleen admin): Core meldt zich eenmalig aan op Proxmox (wachtwoord via POST /access/ticket, of een beheer-API-token) en maakt idempotent gebruiker, rol, ACL en token.
+- Standaard: gebruiker fosyx@pve, rol FosyxCore, tokennaam core; Token-ID = `<gebruiker>!<tokennaam>`.
+- Rol krijgt alle rechten uit hostperms.RequiredPrivileges (bestaande rol: role modify). ACL op `/` met propagate=1. Token met privsep 0.
+- Host-adres: alleen naam of IP wordt `https://naam:8006`; leeg of ongeldig = 400 op veld host_url.
+- Bestaat het token al: 409 `token_exists`; met `replace=true` wordt het vervangen.
+- Verkeerd beheerderswachtwoord: 401 `aanmelding_mislukt` (er wordt niets aangemaakt); host onbereikbaar: 502 `host_onbereikbaar`.
+- Zelfondertekend certificaat: 502 `certificaat_onbekend` met SHA-256-vingerafdruk in de melding; opnieuw met `trust_fingerprint` accepteert alleen dat certificaat.
+- Het beheerderswachtwoord/-token staat alleen in het geheugen van deze ene aanroep: nooit opgeslagen, gelogd of teruggegeven (ook niet bij fouten).
+- Het antwoord bevat `token_id`, `token_secret`, `connection_ok` (verbindingstest met het nieuwe token).
+- Met `PROXMOX_FAKE=1` gebruikt Mount de nep-Proxmox uit `fake.go` (in het geheugen).
+- Andere bestanden: `proxmox_client.go` (echte client), `setup.go` (flow), `logic.go` (pure regels).

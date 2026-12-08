@@ -1,0 +1,35 @@
+entities: {}
+errors:
+  ErrValidation: {status: 400, msg: "validation failed"}
+  ErrForbidden: {status: 403, msg: "forbidden"}
+  ErrUnavailable: {status: 503, msg: "log storage unavailable"}
+endpoints:
+  - method: POST
+    path: /api/v1/logs
+    action: CreateLog
+    auth: [admin]
+    body: LogInput
+    returns: LogEntry
+    status: 201
+    errors: [ErrValidation, ErrForbidden, ErrUnavailable]
+    doc: |
+      Slaat één logregel op voor de tenant van het request. Stappen: (1) tenant, err = TenantKey(ctx, who) (scope.go);
+      fout teruggeven. (2) CheckTenant(req.Body.TenantID, tenant) (scope.go): fout teruggeven (ErrForbidden); dit gebeurt
+      vóór elke andere actie, dus er wordt dan niets gelezen of geschreven. (3) entry, fields = ValidateEntry(req.Body);
+      bij fouten return FieldError{Fields: fields} (400). (4) be = currentBackend() (backend.go); is die nil, geef
+      ErrUnavailable terug. (5) be.Append(ctx, tenant, entry); geef de fout ongewijzigd terug (ErrUnavailable bij
+      schijffout of volle limiet). (6) return entry. Geeft pas een resultaat (201) als Append gelukt is.
+  - method: GET
+    path: /api/v1/logs
+    action: SearchLogs
+    auth: [admin]
+    query: {tenant_id: string, from: string, until: string, source: string, text: string}
+    returns: LogList
+    errors: [ErrValidation, ErrForbidden, ErrUnavailable]
+    doc: |
+      Zoekt logregels van de tenant van het request. Stappen: (1) tenant, err = TenantKey(ctx, who); fout teruggeven.
+      (2) CheckTenant(req.TenantID, tenant): fout teruggeven (ErrForbidden), vóór elke leesactie. (3) q, fields =
+      ValidateSearch(req.From, req.Until, req.Source, req.Text); bij fouten return FieldError{Fields: fields} (400).
+      (4) be = currentBackend(); nil -> ErrUnavailable. (5) items, err = be.Search(ctx, tenant, q); fout teruggeven (een
+      mislukte lezing is NOOIT een lege lijst). (6) return LogList{Items: items}; Items is nooit nil (zonder treffers
+      `"items":[]`).

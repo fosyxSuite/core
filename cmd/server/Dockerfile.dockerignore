@@ -1,0 +1,10 @@
+.git
+.gitignore
+**/*_test.go
+cmd/server/deploy
+**/*.md
+**/env
+**/.env
+**/*.pem
+**/*.key
+web/dist

@@ -1,0 +1,140 @@
+/* Schil van Core: zijbalk, kopbalk, lade en toestandskaart. Alleen CSS en alleen huisstijl-tokens; overgangen hooguit 150 ms. */
+.fx-shell {
+  --shell-line: color-mix(in srgb, var(--fosyx-color-text) 16%, var(--fosyx-color-surface));
+  --shell-accent: var(--fosyx-color-secondary);
+  --shell-tint: color-mix(in srgb, var(--fosyx-color-secondary) 12%, var(--fosyx-color-surface));
+  --shell-margin: 32px;
+  --shell-head: 4rem;
+  display: block; min-height: 100vh; line-height: var(--fosyx-line-height-normal);
+  font-family: var(--fosyx-font-text, var(--fosyx-font-sans));
+  color: var(--fosyx-color-text); background: var(--fosyx-color-background);
+}
+.fx-col { min-width: 0; }
+.fx-aside { display: none; }
+.fx-shell button, .fx-shell a, .fx-shell input, .fx-shell select { font-family: inherit; }
+.fx-shell h1, .fx-shell h2, .fx-shell h3 {
+  font-family: var(--fosyx-font-display, serif); font-weight: 400; letter-spacing: -0.02em; line-height: var(--fosyx-line-height-tight);
+}
+
+/* Accenten: petroleum */
+.fx-shell .fx-avatar { background: var(--shell-accent); }
+.fx-shell .fx-logo-mark { stroke: var(--shell-accent); }
+.fx-shell .fx-btn { border-color: var(--shell-accent); color: var(--shell-accent); font-family: inherit; }
+.fx-shell .fx-btn-primary { background: var(--shell-accent); color: var(--fosyx-color-on-fill); }
+.fx-shell .fx-btn-danger { color: var(--fosyx-color-error); border-color: var(--fosyx-color-error); background: transparent; }
+
+/* Kopbalk: volle breedte van de kolom, één linkermarge, doorlopende onderlijn */
+.fx-shell .fx-header {
+  flex-wrap: nowrap; box-sizing: border-box; width: 100%; max-width: none; margin: 0;
+  min-height: var(--shell-head); gap: var(--fosyx-space-3);
+  padding: 0 var(--shell-margin); border-bottom: 1px solid var(--shell-line);
+  background: var(--fosyx-color-surface); font-family: var(--fosyx-font-text, var(--fosyx-font-sans));
+}
+.fx-shell .fx-header * { font-family: inherit; }
+.fx-shell .fx-header-app {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding-inline-start: 0; border-inline-start: 0; color: var(--fosyx-color-text); font-weight: 600;
+}
+.fx-shell .fx-menu-trigger {
+  min-height: 2.75rem; border: 1px solid var(--shell-line); background: var(--fosyx-color-surface);
+  transition: background-color 150ms linear;
+}
+.fx-shell .fx-menu-trigger:hover, .fx-shell .fx-menu-trigger[aria-expanded="true"] { background: var(--shell-tint); }
+.fx-shell .fx-menu-trigger:focus-visible { outline: var(--fosyx-focus-width) solid var(--shell-accent); outline-offset: var(--fosyx-focus-offset); }
+
+/* Inhoud: zelfde linkermarge als de kopbalk */
+.fx-shell .fx-main { display: block; box-sizing: border-box; padding: 0 var(--shell-margin) 64px; }
+.fx-shell .fx-main > * + * { margin-top: var(--fosyx-space-6); }
+.fx-shell .fx-main h1, .fx-shell .fx-page-title {
+  margin: 40px 0 var(--fosyx-space-2); font-size: 2.75rem; line-height: 1.12;
+}
+.fx-shell .fx-main h1 + p, .fx-shell .fx-main .db-lead, .fx-shell .fx-main .fx-page-lead {
+  margin-top: 0; max-width: 60ch; color: var(--fosyx-color-text-muted); font-size: var(--fosyx-font-size-lg);
+}
+.fx-shell .fx-main h2 { font-size: 1.5rem; }
+.fx-shell .fx-main > .fx-state ~ *, .fx-shell .fx-main h1 + * { margin-top: var(--fosyx-space-2); }
+
+/* Zijbalk: één padding (24 px) voor label en items */
+.fx-side-brand {
+  display: flex; align-items: center; box-sizing: border-box; min-height: var(--shell-head); padding: 0 24px;
+  border-bottom: 1px solid var(--shell-line); font-family: var(--fosyx-font-text, var(--fosyx-font-sans));
+}
+.fx-shell .fx-sidebar { display: block; padding: var(--fosyx-space-6) 0; }
+.fx-shell .fx-side-title {
+  display: block; margin: 0 0 var(--fosyx-space-2); padding: 0 24px; font-size: 0.75rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--fosyx-color-text-muted);
+}
+.fx-shell .fx-side-link {
+  display: flex; align-items: center; gap: var(--fosyx-space-3); box-sizing: border-box; min-height: 2.75rem;
+  padding: 0 24px; font-weight: 500; text-decoration: none; color: var(--fosyx-color-text);
+  transition: background-color 150ms linear;
+}
+.fx-shell .fx-side-link:hover { background: var(--shell-tint); }
+.fx-shell .fx-side-link:focus-visible { outline: var(--fosyx-focus-width) solid var(--shell-accent); outline-offset: -3px; }
+.fx-shell .fx-side-link[aria-current="page"] {
+  background: var(--shell-tint); color: var(--shell-accent); font-weight: 700; box-shadow: inset 3px 0 0 var(--shell-accent);
+}
+.fx-side-icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Hamburger en lade (mobiel) */
+.fx-burger {
+  display: inline-grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0;
+  color: var(--fosyx-color-text); background: transparent; border: 0; border-radius: var(--fosyx-radius-md);
+  cursor: pointer; transition: background-color 150ms linear;
+}
+.fx-burger:hover { background: var(--shell-tint); }
+.fx-burger:focus-visible, .fx-state-card .fx-btn:focus-visible { outline: var(--fosyx-focus-width) solid var(--shell-accent); outline-offset: 2px; }
+.fx-burger svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.fx-drawer { position: fixed; inset: 0; z-index: 40; }
+.fx-drawer[hidden] { display: none; }
+.fx-drawer-backdrop { position: absolute; inset: 0; background: color-mix(in srgb, var(--fosyx-color-text) 45%, transparent); }
+.fx-drawer-panel {
+  position: relative; width: min(18rem, 85vw); height: 100%; overflow-y: auto;
+  background: var(--fosyx-color-surface); border-right: 1px solid var(--shell-line);
+}
+
+/* Toestandskaart: geen toegang, niet gevonden, fout */
+.fx-state { display: block; padding: var(--fosyx-space-4) 0; }
+.fx-state-box { display: grid; gap: var(--fosyx-space-4); width: 100%; max-width: 32rem; }
+.fx-state-card {
+  width: 100%; box-sizing: border-box; padding: var(--fosyx-space-8) var(--fosyx-space-6);
+  background: var(--fosyx-color-surface); border: 1px solid var(--shell-line); border-radius: var(--fosyx-radius-lg);
+  box-shadow: var(--fosyx-shadow-sm);
+}
+.fx-state-icon {
+  display: grid; place-items: center; width: 3.5rem; height: 3.5rem; margin: 0 0 var(--fosyx-space-4);
+  border-radius: 50%; background: var(--shell-tint); color: var(--shell-accent);
+}
+.fx-state-icon svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fx-shell .fx-main .fx-state-title { margin: 0 0 var(--fosyx-space-3); font-size: 1.75rem; }
+.fx-state-text { max-width: 40ch; margin: 0 0 var(--fosyx-space-6); color: var(--fosyx-color-text-muted); font-size: var(--fosyx-font-size-md); text-wrap: balance; }
+.fx-state-help { margin: 0; font-size: var(--fosyx-font-size-sm); color: var(--fosyx-color-text-muted); text-wrap: balance; }
+.fx-state-card .fx-btn { text-decoration: none; min-height: 2.75rem; }
+
+/* Tablet en kleiner: één regel */
+@media (max-width: 63.99rem) {
+  .fx-shell .fx-header-spacer { display: none; }
+  .fx-shell .fx-header-nav { margin-inline-start: auto; }
+  .fx-shell .fx-header-app { flex: 1 1 0; }
+}
+
+/* Mobiel: balk over de volle breedte, zonder eigen rand; wisselaar en gebruikersmenu rechts in de balk */
+@media (max-width: 39.99rem) {
+  .fx-shell { --shell-margin: 16px; }
+  .fx-shell .fx-header { padding-inline: 8px 12px; gap: var(--fosyx-space-2); border-bottom: 0; box-shadow: none; }
+  .fx-shell .fx-header-app { display: none; }
+  .fx-shell .fx-header .fx-logo-link { display: inline-flex; flex: 1 1 auto; justify-content: center; }
+  .fx-shell .fx-user-name { display: none; }
+  .fx-shell .fx-menu-trigger { padding: 0 var(--fosyx-space-2); }
+  .fx-shell .fx-main h1, .fx-shell .fx-page-title { font-size: 2.5rem; margin-top: 32px; }
+}
+
+/* Desktop: vaste zijbalk van 240 px; de kopbalk sluit er direct tegenaan */
+@media (min-width: 64rem) {
+  .fx-shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); }
+  .fx-aside {
+    display: block; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    background: var(--fosyx-color-surface); border-right: 1px solid var(--shell-line);
+  }
+  .fx-shell .fx-header .fx-logo-link, .fx-burger, .fx-drawer { display: none; }
+}

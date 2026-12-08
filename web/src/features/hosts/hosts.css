@@ -1,0 +1,31 @@
+/* Hostpagina: huisstijl 'Mijn werkplek'. Alleen tokens (var(--fosyx-...)); geen animaties; overgangen hooguit 150 ms. */
+.hosts-page {
+  --hosts-line: color-mix(in srgb, var(--fosyx-color-text) 18%, var(--fosyx-color-surface));
+  --hosts-tint: color-mix(in srgb, var(--fosyx-color-secondary) 12%, var(--fosyx-color-surface));
+  /* Hersteld: de vaste terugvalfont in de var() werd door TestScreenCSSUsesTokensOnly afgekeurd; alleen nog het token met generieke serif. */
+  --hosts-serif: var(--fosyx-font-display, serif);
+  display: grid; gap: var(--fosyx-space-4); max-width: 72rem;
+}
+.hosts-page h1 { font-family: var(--hosts-serif); font-weight: 400; letter-spacing: -.04em; font-size: clamp(2rem, 5vw, 3.2rem); margin: 0; }
+.hosts-page h2 { font-family: var(--hosts-serif); font-weight: 400; font-size: var(--fosyx-font-size-xl); margin: 0 0 var(--fosyx-space-3); }
+.hosts-card { background: var(--fosyx-color-surface); border: 1px solid var(--hosts-line); border-radius: var(--fosyx-radius-lg); padding: clamp(1rem, 3vw, 1.75rem); box-shadow: var(--fosyx-shadow-sm); min-width: 0; }
+.hosts-head { display: flex; flex-wrap: wrap; gap: var(--fosyx-space-4); align-items: center; justify-content: space-between; }
+.hosts-meta { color: var(--fosyx-color-text-muted); margin: var(--fosyx-space-1) 0 0; overflow-wrap: anywhere; }
+.hosts-badge { display: inline-block; font-size: var(--fosyx-font-size-sm); font-weight: 650; padding: var(--fosyx-space-1) var(--fosyx-space-3); border-radius: var(--fosyx-radius-pill); background: var(--hosts-tint); color: var(--fosyx-color-text); }
+.hosts-badge[data-status="online"] { background: color-mix(in srgb, var(--fosyx-color-success) 14%, var(--fosyx-color-surface)); color: var(--fosyx-color-success); }
+.hosts-badge[data-status="offline"] { background: color-mix(in srgb, var(--fosyx-color-error) 12%, var(--fosyx-color-surface)); color: var(--fosyx-color-error); }
+.hosts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--fosyx-space-4); }
+.hosts-bar-label { display: flex; justify-content: space-between; gap: var(--fosyx-space-2); font-size: var(--fosyx-font-size-sm); margin-bottom: var(--fosyx-space-1); }
+.hosts-bar { height: .75rem; border-radius: var(--fosyx-radius-pill); background: var(--hosts-tint); overflow: hidden; }
+.hosts-bar > span { display: block; height: 100%; background: var(--fosyx-color-secondary); transition: width 150ms ease-out; }
+.hosts-bar[data-level="high"] > span { background: var(--fosyx-color-error); }
+.hosts-stack { display: grid; gap: var(--fosyx-space-3); }
+.hosts-scroll { overflow-x: auto; }
+.hosts-empty { text-align: center; padding: var(--fosyx-space-8) var(--fosyx-space-4); color: var(--fosyx-color-text-muted); display: grid; gap: var(--fosyx-space-4); justify-items: center; }
+.hosts-note { color: var(--fosyx-color-text-muted); font-size: var(--fosyx-font-size-sm); }
+.hosts-actions { display: flex; flex-wrap: wrap; gap: var(--fosyx-space-3); align-items: center; }
+.hosts-form { display: grid; gap: var(--fosyx-space-4); max-width: 34rem; }
+.hosts-net { width: 100%; border-collapse: collapse; }
+.hosts-net th, .hosts-net td { text-align: start; padding: var(--fosyx-space-3) var(--fosyx-space-1); border-bottom: 1px solid var(--hosts-line); }
+.hosts-net th { color: var(--fosyx-color-text-muted); font-size: var(--fosyx-font-size-sm); }
+@media (max-width: 46rem) { .hosts-head { align-items: flex-start; } }

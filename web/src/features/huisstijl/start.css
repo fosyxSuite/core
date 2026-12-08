@@ -1,0 +1,12 @@
+.app-root { min-height: 100vh; }
+.start-page { max-width: 64rem; padding: clamp(1rem, 4vw, 2.5rem); }
+.start-page h1 { font-family: var(--fosyx-font-display, Georgia, serif); font-weight: 400; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -0.03em; margin: 0 0 0.5rem; }
+.start-lead { color: var(--fosyx-color-text-muted, #4f6075); margin: 0 0 2rem; }
+.start-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
+.start-card { display: block; min-height: 44px; padding: 1.25rem; text-decoration: none; color: inherit; background: var(--fosyx-color-surface, #fff); border: 1px solid var(--line, #c9d4cf); border-radius: 1.25rem; transition: border-color 150ms, background-color 150ms; }
+.start-card:hover, .start-card:focus-visible { border-color: var(--fosyx-color-secondary, #00615a); background: var(--tint, #e2f0eb); }
+.start-card strong { display: block; font-family: var(--fosyx-font-display, Georgia, serif); font-weight: 400; font-size: 1.4rem; color: var(--fosyx-color-secondary, #00615a); }
+.start-card span { color: var(--fosyx-color-text-muted, #4f6075); }
+.start-denied { max-width: 40rem; padding: clamp(1rem, 4vw, 2.5rem); }
+.start-denied h1 { font-family: var(--fosyx-font-display, Georgia, serif); font-weight: 400; }
+.start-error { color: var(--fosyx-color-error, #a12842); }

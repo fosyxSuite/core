@@ -1,0 +1,46 @@
+entities: {}
+errors:
+  ErrValidation: {status: 400, msg: "validation failed"}
+  ErrNoKey: {status: 500, msg: "geen_sleutel: De encryptiesleutel voor tokens ontbreekt op de server (HOSTS_TOKEN_KEY)."}
+  ErrHostUnreachable: {status: 502, msg: "host_onbereikbaar: De Proxmox-host is niet bereikbaar of het API-token is niet geldig. Controleer het adres en het token."}
+  ErrCertInvalid: {status: 502, msg: "certificaat_ongeldig: Het certificaat van de Proxmox-host is niet geldig of niet vertrouwd. Accepteer het zelfondertekende certificaat bij deze host of installeer een geldig certificaat."}
+  ErrNoRole: {status: 422, msg: "geen_rol: De rol van het API-token kon niet worden bepaald, dus er is niets gewijzigd."}
+  ErrSSHFailed: {status: 502, msg: "ssh_mislukt: De SSH-verbinding of het pveum-commando op de host is mislukt. Controleer de sleutel of het wachtwoord en of SSH bereikbaar is."}
+  ErrStillMissing: {status: 502, msg: "rechten_ontbreken: Na het bijwerken ontbreken er nog rechten op het API-token. De installatie is niet hervat."}
+endpoints:
+  - method: GET
+    path: /api/v1/hosts/{id}/permissions
+    action: GetPermissions
+    auth: [admin]
+    params: {id: int64}
+    returns: PermStatus
+    errors: [ErrNotFound, ErrNoKey, ErrHostUnreachable, ErrCertInvalid]
+    doc: |
+      Geeft de rechtenstatus van het API-token van host {id}, alleen admin. Stappen: (1) rt, h, conn, info, err :=
+      loadAndInspect(ctx, req.ID) (inspect.go); fout teruggeven (ErrNotFound, ErrNoKey, ErrHostUnreachable, ErrCertInvalid). (2) return
+      BuildStatus(info), nil. Er wordt niets gewijzigd en niets gelogd over geheimen.
+  - method: POST
+    path: /api/v1/hosts/{id}/permissions/fix
+    action: FixPermissions
+    auth: [admin]
+    params: {id: int64}
+    body: FixInput
+    returns: PermStatus
+    status: 200
+    errors: [ErrValidation, ErrNotFound, ErrNoKey, ErrHostUnreachable, ErrCertInvalid, ErrNoRole, ErrSSHFailed, ErrStillMissing]
+    doc: |
+      Vult ontbrekende rechten van het token aan via SSH, alleen admin. Stappen: (1) fields := ValidateFixInput(req.Body); bij
+      fouten return PermStatus{}, FieldError{Fields: fields} (400) VÓÓR elke host-, Proxmox- of SSH-aanroep. (2) rt, h, conn, info,
+      err := loadAndInspect(ctx, req.ID) (inspect.go); fout teruggeven. (3) st := BuildStatus(info); is st.Compleet: return st, nil
+      (geen SSH). (4) is info.Role leeg: return ErrNoRole. cmd, err := BuildPveumCommand(info.Role, MergePrivileges(info.RolePrivs,
+      st.Ontbrekend)); bij een fout ErrNoRole. (5) addr, err := SSHAddr(h.Address); fout -> ErrSSHFailed. target :=
+      SSHTarget{Addr: addr, User: SSHUser, Key: req.Body.Sleutel, Password: req.Body.Wachtwoord}. ectx, cancel :=
+      context.WithTimeout(ctx, SSHTimeout); defer cancel(); _, err = rt.SSH.Run(ectx, target, cmd). Bij een fout:
+      rt.logf("hostperms: ssh mislukt voor host %d: %s", h.ID, Redact(err.Error(), req.Body.Sleutel, req.Body.Wachtwoord)) en
+      return PermStatus{}, ErrSSHFailed (de ruwe fout NOOIT teruggeven of loggen; er wordt niet hervat). (6) Audit:
+      rt.Audit(ctx, who, "hosts.permissions.fix role="+info.Role+" privs="+strings.Join(st.Ontbrekend, ","), "host",
+      strconv.FormatInt(h.ID, 10)) (indien rt.Audit != nil; een auditfout wordt gelogd, niet teruggegeven; nooit een geheim in de
+      tekst). (7) Controle: cctx met InspectTimeout; info2, err := rt.Perms.Inspect(cctx, conn); fout -> mapInspectError(err)
+      (certificaatfout: ErrCertInvalid, anders ErrHostUnreachable); st2 := BuildStatus(info2); is !st2.Compleet: return st2, ErrStillMissing
+      (niet hervatten). (8) Hervat: indien rt.Resume != nil: err = rt.Resume(ctx, h.ID); een fout wordt gelogd (rt.logf, zonder
+      geheim) en is geen fout van de actie. (9) return st2, nil. Sleutel en wachtwoord worden nergens bewaard, gelogd of teruggegeven.

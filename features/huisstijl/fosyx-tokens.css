@@ -1,0 +1,83 @@
+/* Generated from tokens.json. Edit the JSON and regenerate. */
+:root,
+[data-fosyx-theme="light"] {
+  --fosyx-color-accent: #934017;
+  --fosyx-color-background: #F4F7FA;
+  --fosyx-color-error: #A12842;
+  --fosyx-color-info: #165387;
+  --fosyx-color-on-fill: #FFFFFF;
+  --fosyx-color-primary: #5928A2;
+  --fosyx-color-secondary: #00615A;
+  --fosyx-color-success: #176047;
+  --fosyx-color-surface: #FFFFFF;
+  --fosyx-color-surface-raised: #E5ECF3;
+  --fosyx-color-text: #172438;
+  --fosyx-color-text-muted: #4F6075;
+  --fosyx-color-warning: #805000;
+  --fosyx-focus-color: #5928A2;
+  --fosyx-focus-offset: 2px;
+  --fosyx-focus-width: 2px;
+  --fosyx-font-mono: ui-monospace, monospace;
+  --fosyx-font-sans: system-ui, sans-serif;
+  --fosyx-font-size-2xl: 2rem;
+  --fosyx-font-size-lg: 1.25rem;
+  --fosyx-font-size-md: 1rem;
+  --fosyx-font-size-sm: 0.875rem;
+  --fosyx-font-size-xl: 1.5rem;
+  --fosyx-line-height-normal: 1.5;
+  --fosyx-line-height-tight: 1.25;
+  --fosyx-radius-lg: 0.75rem;
+  --fosyx-radius-md: 0.5rem;
+  --fosyx-radius-pill: 999px;
+  --fosyx-radius-sm: 0.25rem;
+  --fosyx-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.24);
+  --fosyx-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.16);
+  --fosyx-space-1: 0.25rem;
+  --fosyx-space-12: 3rem;
+  --fosyx-space-2: 0.5rem;
+  --fosyx-space-3: 0.75rem;
+  --fosyx-space-4: 1rem;
+  --fosyx-space-6: 1.5rem;
+  --fosyx-space-8: 2rem;
+}
+
+[data-fosyx-theme="dark"] {
+  --fosyx-color-accent: #FFC095;
+  --fosyx-color-background: #101827;
+  --fosyx-color-error: #FFA9BA;
+  --fosyx-color-info: #A5D2FF;
+  --fosyx-color-on-fill: #101827;
+  --fosyx-color-primary: #D3B7FF;
+  --fosyx-color-secondary: #78E3D0;
+  --fosyx-color-success: #8DE3B1;
+  --fosyx-color-surface: #192438;
+  --fosyx-color-surface-raised: #26344B;
+  --fosyx-color-text: #F4F7FC;
+  --fosyx-color-text-muted: #B7C7DA;
+  --fosyx-color-warning: #FFCD75;
+  --fosyx-focus-color: #D3B7FF;
+  --fosyx-focus-offset: 2px;
+  --fosyx-focus-width: 2px;
+  --fosyx-font-mono: ui-monospace, monospace;
+  --fosyx-font-sans: system-ui, sans-serif;
+  --fosyx-font-size-2xl: 2rem;
+  --fosyx-font-size-lg: 1.25rem;
+  --fosyx-font-size-md: 1rem;
+  --fosyx-font-size-sm: 0.875rem;
+  --fosyx-font-size-xl: 1.5rem;
+  --fosyx-line-height-normal: 1.5;
+  --fosyx-line-height-tight: 1.25;
+  --fosyx-radius-lg: 0.75rem;
+  --fosyx-radius-md: 0.5rem;
+  --fosyx-radius-pill: 999px;
+  --fosyx-radius-sm: 0.25rem;
+  --fosyx-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.24);
+  --fosyx-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.16);
+  --fosyx-space-1: 0.25rem;
+  --fosyx-space-12: 3rem;
+  --fosyx-space-2: 0.5rem;
+  --fosyx-space-3: 0.75rem;
+  --fosyx-space-4: 1rem;
+  --fosyx-space-6: 1.5rem;
+  --fosyx-space-8: 2rem;
+}

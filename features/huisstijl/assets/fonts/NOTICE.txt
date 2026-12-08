@@ -1,0 +1,7 @@
+Lettertypen in deze map zijn zelf gehost (geen CDN).
+
+Gekozen lettertype: Roboto, release v2.138 (googlefonts/roboto-2), Copyright 2011 Google Inc.
+Licentie: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Bestanden: Roboto-Regular.woff2, Roboto-Medium.woff2, Roboto-Bold.woff2 (woff2-conversie van de v2.138-release).
+Gebruik uitsluitend v2.138 (Apache 2.0); nieuwere Roboto-uitgaven staan onder de OFL en zijn niet toegestaan.
+Elk bestand hier moet ook in docs/huisstijl.md staan, met herkomst en licentie.

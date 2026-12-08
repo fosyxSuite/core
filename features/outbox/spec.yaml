@@ -1,0 +1,13 @@
+entities: {}
+errors: {}
+endpoints:
+  - method: GET
+    path: /api/v1/outbox/stats
+    action: GetStats
+    auth: [admin]
+    returns: StatsView
+    doc: |
+      Geeft de tellers van de outbox van de EIGEN tenant, alleen voor admin (de middleware geeft anderen 403).
+      Stappen: (1) tenant = TenantKey(ctx, who) (access.go). (2) c, err = CurrentQueue().Counts(ctx, tenant); fout
+      teruggeven. (3) return StatsView{TenantID: tenant, Pending: c.Pending, Sent: c.Sent, Dead: c.Dead}. Een tenant
+      zonder items geeft nullen, geen fout.

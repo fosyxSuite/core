@@ -1,0 +1,66 @@
+entities:
+  Sample:
+    table: health_samples
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: TenantID, col: tenant_id, type: int64}
+      - {name: ClusterID, col: cluster_id, type: int64}
+      - {name: NodeID, col: node_id, type: int64}
+      - {name: Bucket, col: bucket, type: string, sql: "VARCHAR(13) NOT NULL"}
+      - {name: At, col: sampled_at, type: time.Time}
+      - {name: Status, col: node_status, type: string, sql: "VARCHAR(20) NOT NULL"}
+      - {name: MasterRole, col: master_role, type: string, sql: "VARCHAR(10) NOT NULL DEFAULT ''"}
+      - {name: CPU, col: cpu_pct, type: float64}
+      - {name: MemUsed, col: mem_used, type: int64}
+      - {name: MemMax, col: mem_max, type: int64}
+      - {name: DiskUsed, col: disk_used, type: int64}
+      - {name: DiskMax, col: disk_max, type: int64}
+      - {name: Leaders, col: tablet_leaders, type: int}
+      - {name: Tablets, col: tablets, type: int}
+    ops: [list, create, delete]
+    finders:
+      - {name: ListSamplesByBucket, by: [cluster_id, bucket], order: id}
+  NodeMark:
+    table: health_node_marks
+    fields:
+      - {name: ID, col: id, type: int64, key: true}
+      - {name: TenantID, col: tenant_id, type: int64}
+      - {name: ClusterID, col: cluster_id, type: int64}
+      - {name: NodeID, col: node_id, type: int64}
+      - {name: Status, col: node_status, type: string, sql: "VARCHAR(20) NOT NULL"}
+      - {name: UpdatedAt, col: updated_at, type: time.Time}
+    ops: [create, update]
+    finders:
+      - {name: GetNodeMarkByNode, by: [node_id], one: true}
+errors:
+  ErrInvalidCursor: {status: 400, msg: "invalid trend cursor"}
+endpoints:
+  - method: GET
+    path: /api/v1/databases/clusters/{id}/health
+    action: GetClusterHealth
+    auth: [admin, user]
+    params: {id: int64}
+    returns: ClusterHealth
+    errors: [ErrNotFound]
+    doc: |
+      Laatste meting per node van een cluster van de eigen tenant. (1) rt, err := needRuntime(ctx); cl, err :=
+      ownCluster(ctx, rt, who, req.ID) (runtime.go; andere tenant of onbekend = ErrNotFound; fout ongewijzigd teruggeven).
+      (2) nodes, err := rt.Clusters.ListNodesByCluster(ctx, cl.ID) (staat op Seq). (3) latest, err :=
+      LatestSamples(ctx, env.Store, cl.ID, env.Now(), len(nodes)). (4) Per node: s, has := latest[n.ID]; ToNodeHealth(n, s, has).
+      (5) return ClusterHealth{ClusterID: cl.ID, Status: cl.Status, Nodes: (nooit nil, op Seq), SampledAt: de nieuwste At van
+      de gevonden metingen als RFC3339 UTC, leeg als er geen enkele meting is}. Een node zonder meting heeft status UNKNOWN.
+  - method: GET
+    path: /api/v1/databases/clusters/{id}/health/trend
+    action: GetClusterTrend
+    auth: [admin, user]
+    params: {id: int64}
+    query: {node: string, after: string}
+    returns: TrendPage
+    errors: [ErrNotFound, ErrInvalidCursor]
+    doc: |
+      Trend van de laatste 24 uur, één uurbucket per pagina. Cluster ophalen en tenant controleren zoals GetClusterHealth
+      (ErrNotFound). now := env.Now(); cutoff := now.Add(-Retention); b, err := TrendStart(req.After, now) (fout ongewijzigd:
+      ErrInvalidCursor). last := BucketOf(now). Herhaal hoogstens MaxTrendBuckets keer: samples, err :=
+      env.Store.ListSamplesByBucket(ctx, cl.ID, b); pts := ToTrendPoints(samples, req.Node, cutoff). Is len(pts) > 0 of b >= last:
+      return TrendPage{Items: pts, Next: b als b < last, anders ""}. Anders b = NextBucket(b) en door. Na de lus:
+      TrendPage{Items: []TrendPoint{}, Next: ""}. Items is nooit nil. Een onbekende node geeft 200 met lege Items.

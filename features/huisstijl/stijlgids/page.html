@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stijlgids · Fosyx</title>
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+<link rel="stylesheet" href="/assets/fosyx-fonts.css">
+<link rel="stylesheet" href="/assets/fosyx-tokens.css">
+<link rel="stylesheet" href="/assets/fosyx-components.css">
+<link rel="stylesheet" href="/assets/stijlgids.css">
+<script src="/assets/stijlgids.js"></script>
+</head>
+<body>
+{{define "val"}}<span class="sg-v sg-v-light">{{if .LightMissing}}<strong class="sg-missing">ontbreekt</strong>{{else}}{{.Light}}{{end}}</span><span class="sg-v sg-v-dark">{{if .DarkMissing}}<strong class="sg-missing">ontbreekt</strong>{{else}}{{.Dark}}{{end}}</span>{{end}}
+<a class="sg-skip" href="#inhoud">Naar de inhoud</a>
+<div class="sg-top">
+  <a class="fx-brand" href="/stijlgids" aria-label="Fosyx stijlgids">
+    <img class="fx-logo fx-logo-color" src="/assets/logo.svg" alt="">
+    <img class="fx-logo fx-logo-white" src="/assets/logo-white.svg" alt="">
+    <span class="fx-appname">Stijlgids</span>
+  </a>
+  <span class="fx-spacer"></span>
+  <fosyx-button variant="primary"><button type="button" data-sg-theme-toggle aria-pressed="false">Thema wisselen</button></fosyx-button>
+</div>
+
+<div class="sg-layout">
+<nav class="sg-toc" aria-label="Inhoudsopgave">
+  <p class="sg-toc-title">Inhoud</p>
+  <ul>{{range .Sections}}<li><a href="#{{.ID}}">{{.Title}}</a></li>{{end}}</ul>
+</nav>
+
+<main id="inhoud" class="sg-main">
+<h1>Fosyx-stijlgids</h1>
+<p class="sg-lead">De referentie voor alle Fosyx-apps. Alles op deze pagina komt uit de tokens, de zelf gehoste lettertypen en de gedeelde UI-bibliotheek.</p>
+
+<section id="kleuren" aria-labelledby="h-kleuren">
+  <h2 id="h-kleuren">Kleuren</h2>
+  <p>Per token een kleurvlak met naam en waarde in het actieve thema.</p>
+  <ul class="sg-grid">
+  {{range .Colors}}<li class="sg-card sg-swatch">
+    <span class="sg-chip sg-t-{{.Name}}" role="img" aria-label="Kleurvlak {{.Name}}"></span>
+    <code class="sg-name">--fosyx-{{.Name}}</code>
+    {{template "val" .}}
+  </li>{{end}}
+  </ul>
+</section>
+
+<section id="typografie" aria-labelledby="h-typografie">
+  <h2 id="h-typografie">Typografie</h2>
+  <div class="sg-stack">
+  {{range .TextStyles}}<div class="sg-card"><p class="sg-label">{{.Label}}</p>
+    {{if eq .Tag "h1"}}<h1 class="{{.Class}}">{{.Sample}}</h1>
+    {{else if eq .Tag "h2"}}<h2 class="{{.Class}}">{{.Sample}}</h2>
+    {{else if eq .Tag "h3"}}<h3 class="{{.Class}}">{{.Sample}}</h3>
+    {{else if eq .Tag "small"}}<small class="{{.Class}}">{{.Sample}}</small>
+    {{else if eq .Tag "code"}}<code class="{{.Class}}">{{.Sample}}</code>
+    {{else}}<p class="{{.Class}}">{{.Sample}}</p>{{end}}
+  </div>{{end}}
+  </div>
+  <h3>Typografietokens</h3>
+  <div class="fx-table-wrap" tabindex="0" role="region" aria-label="Typografietokens">
+  <fosyx-table><table>
+    <caption>Typografietokens</caption>
+    <thead><tr><th scope="col">Token</th><th scope="col">Waarde</th><th scope="col">Voorbeeld</th></tr></thead>
+    <tbody>{{range .Typography}}<tr><td><code>--fosyx-{{.Name}}</code></td><td>{{template "val" .}}</td><td>{{if .LightMissing}}<strong class="sg-missing">ontbreekt</strong>{{else}}<span class="sg-t-{{.Name}}">Aa Bb Cc</span>{{end}}</td></tr>{{end}}</tbody>
+  </table></fosyx-table>
+  </div>
+</section>
+
+<section id="ruimte-en-vormen" aria-labelledby="h-ruimte">
+  <h2 id="h-ruimte">Ruimte en vormen</h2>
+  <h3>Ruimte</h3>
+  <ul class="sg-stack sg-plain">
+  {{range .Spacing}}<li class="sg-row"><code class="sg-name">--fosyx-{{.Name}}</code>{{template "val" .}}
+    {{if .LightMissing}}{{else}}<span class="sg-bar sg-t-{{.Name}}"></span>{{end}}</li>{{end}}
+  </ul>
+  <h3>Vormen</h3>
+  <ul class="sg-grid sg-plain">
+  {{range .Shapes}}<li class="sg-card"><code class="sg-name">--fosyx-{{.Name}}</code>{{template "val" .}}
+    {{if .LightMissing}}{{else}}<span class="sg-shape sg-t-{{.Name}}" aria-hidden="true"></span>{{end}}</li>{{end}}
+  </ul>
+</section>
+
+<section id="logo-en-app-iconen" aria-labelledby="h-logo">
+  <h2 id="h-logo">Logo en app-iconen</h2>
+  <p>Elke variant staat op het vlak waarvoor hij bedoeld is, in beide thema's leesbaar.</p>
+  <ul class="sg-grid sg-plain">
+  {{range .Logos}}<li class="sg-plate" data-fosyx-theme="{{.Plate}}"><img class="sg-logo" src="{{.URL}}" alt="{{.Title}}"><span class="sg-label">{{.Title}}</span></li>{{end}}
+  </ul>
+  <h3>App-iconen</h3>
+  <ul class="sg-grid sg-plain">
+  {{range $a := .AppIcons}}
+    <li class="sg-plate" data-fosyx-theme="light"><img class="sg-icon-lg" src="{{$a.URL}}" alt="{{$a.Name}}"><span class="sg-label">{{$a.Name}} (licht)</span></li>
+    <li class="sg-plate" data-fosyx-theme="dark"><img class="sg-icon-lg" src="{{$a.URL}}" alt="{{$a.Name}}"><span class="sg-label">{{$a.Name}} (donker)</span></li>
+  {{end}}
+  </ul>
+  <h3>Favicon</h3>
+  <ul class="sg-grid sg-plain">
+    <li class="sg-plate" data-fosyx-theme="light"><img class="sg-icon-lg" src="/assets/favicon.svg" alt="Favicon"><span class="sg-label">Favicon (licht)</span></li>
+    <li class="sg-plate" data-fosyx-theme="dark"><img class="sg-icon-lg" src="/assets/favicon.svg" alt="Favicon"><span class="sg-label">Favicon (donker)</span></li>
+  </ul>
+</section>
+
+<section id="lettertypen" aria-labelledby="h-fonts">
+  <h2 id="h-fonts">Lettertypen</h2>
+  <p>Zelf gehost onder <code>/assets/fonts/</code>; er wordt niets van een externe host geladen.</p>
+  {{if .Fonts}}<ul class="sg-stack sg-plain">
+  {{range .Fonts}}<li class="sg-card"><p class="sg-fontsample sg-w-{{.Weight}}{{if eq .Style "italic"}} sg-italic{{end}}">{{.Family}} {{.Weight}} {{.Style}}: Pak je bagage, het kwik zakt. 0123456789</p>
+    <small><a href="/assets/fonts/{{.File}}">{{.File}}</a> · {{.License}} · {{.Source}}</small></li>{{end}}
+  </ul>{{else}}<fosyx-empty><h3>Geen lettertypebestanden</h3><p>De systeemletter is de terugval.</p></fosyx-empty>{{end}}
+</section>
+
+<section id="iconen" aria-labelledby="h-iconen">
+  <h2 id="h-iconen">Iconen</h2>
+  <ul class="sg-grid sg-plain">
+  {{range .MenuIcons}}<li class="sg-card sg-iconcell"><svg class="fx-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/menu-icons.svg#{{.}}"/></svg><code class="sg-name">{{.}}</code></li>{{end}}
+  </ul>
+</section>
+
+<section id="menu" aria-labelledby="h-menu">
+  <h2 id="h-menu">Menu</h2>
+  <p>Bedien de menu's met Tab, Enter, pijltjes, Home, End en Escape.</p>
+  <h3>Kopbalk, app-menu en gebruikersmenu</h3>
+  <header class="fx-header sg-demo">
+    <button class="fx-nav-toggle" type="button" aria-label="Menu">Menu</button>
+    <a class="fx-brand" href="#menu">
+      <img class="fx-logo fx-logo-color" src="/assets/logo.svg" alt="Fosyx">
+      <img class="fx-logo fx-logo-white" src="/assets/logo-white.svg" alt="Fosyx">
+      <span class="fx-appname">Core</span>
+    </a>
+    <span class="fx-spacer"></span>
+    <nav class="sg-nav" aria-label="Hoofdmenu voorbeeld">
+      <div class="fx-menu" data-sg-menu>
+        <button class="fx-menu-button" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="sg-m-apps">Apps</button>
+        <div class="fx-menu-panel" id="sg-m-apps" hidden><ul>
+          {{range .AppIcons}}<li><a class="fx-menu-item" href="#menu"><img class="fx-app-icon" src="{{.URL}}" alt="">{{.Name}}</a></li>{{end}}
+        </ul></div>
+      </div>
+      <div class="fx-menu" data-sg-menu>
+        <button class="fx-menu-button" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="sg-m-user"><span class="fx-avatar" aria-hidden="true">A</span>Anna de Vries</button>
+        <div class="fx-menu-panel" id="sg-m-user" hidden><ul>
+          {{range .UserMenu}}<li><button class="fx-menu-item" type="button">{{.}}</button></li>{{end}}
+        </ul></div>
+      </div>
+    </nav>
+  </header>
+  <h3>Uitgeklapte menu's en toestanden</h3>
+  <div class="sg-grid sg-open">
+    <div class="fx-menu"><div class="fx-menu-panel"><ul>
+      {{range .AppIcons}}<li><a class="fx-menu-item" href="#menu"><img class="fx-app-icon" src="{{.URL}}" alt="">{{.Name}}</a></li>{{end}}
+    </ul></div></div>
+    <div class="fx-menu"><div class="fx-menu-panel"><ul>
+      {{range .UserMenu}}<li><button class="fx-menu-item" type="button">{{.}}</button></li>{{end}}
+      <li><button class="fx-menu-item" type="button" disabled>Niet beschikbaar</button></li>
+    </ul></div></div>
+    <div class="fx-menu"><div class="fx-menu-panel"><p class="fx-menu-state">Geen beschikbare apps</p></div></div>
+    <div class="fx-menu"><div class="fx-menu-panel"><p class="fx-menu-state" role="alert">Apps konden niet worden geladen</p></div></div>
+  </div>
+  <h3>Zijmenu</h3>
+  <div class="sg-grid">
+    <nav class="fx-sidebar" data-open aria-label="Zijmenu voorbeeld"><ul>
+      <li><a href="#menu" aria-current="page"><svg class="fx-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/menu-icons.svg#menu-home"/></svg>Start</a></li>
+      <li><a href="#menu"><svg class="fx-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/menu-icons.svg#menu-users"/></svg>Gebruikers</a></li>
+      <li><a href="#menu"><svg class="fx-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/menu-icons.svg#menu-building"/></svg>Tenants</a></li>
+      <li><a href="#menu"><svg class="fx-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="/assets/menu-icons.svg#menu-shield"/></svg>Auditlog</a></li>
+    </ul></nav>
+    <nav class="fx-sidebar" data-open aria-label="Leeg zijmenu voorbeeld"><fosyx-empty><h3>Geen menu-items</h3><p>De app levert nog geen items.</p></fosyx-empty></nav>
+  </div>
+</section>
+
+<section id="componenten" aria-labelledby="h-comp">
+  <h2 id="h-comp">Componenten</h2>
+
+  <h3>Knoppen</h3>
+  <ul class="sg-grid sg-plain">
+  {{range .Buttons}}<li class="sg-card"><p class="sg-label">{{.Label}} · {{.State}}</p>
+    <fosyx-button class="{{.Class}}"{{if .Variant}} variant="{{.Variant}}"{{end}}><button type="button"{{if .Disabled}} disabled{{end}}>{{.Label}}</button></fosyx-button></li>{{end}}
+  </ul>
+
+  <h3>Formulier en velden</h3>
+  <fosyx-form class="sg-card"><form class="sg-formgrid" novalidate>
+    <fosyx-field><label for="sg-f1">Standaard</label><input id="sg-f1" type="text" value="Anna de Vries"></fosyx-field>
+    <fosyx-field><label for="sg-f2">Leeg</label><input id="sg-f2" type="text" placeholder="Nog niets ingevuld"></fosyx-field>
+    <fosyx-field class="sg-focus"><label for="sg-f3">Focus</label><input id="sg-f3" type="text" value="Met focus"></fosyx-field>
+    <fosyx-field><label for="sg-f4">Uitgeschakeld</label><input id="sg-f4" type="text" value="Vergrendeld" disabled></fosyx-field>
+    <fosyx-field><label for="sg-f5">Fout</label><input id="sg-f5" type="email" value="geen-adres" aria-invalid="true" aria-describedby="sg-f5e"><p class="fx-field-error" id="sg-f5e">Vul een geldig e-mailadres in.</p></fosyx-field>
+  </form></fosyx-form>
+
+  <h3>Tabellen</h3>
+  <div class="fx-table-wrap" tabindex="0" role="region" aria-label="Gebruikers">
+  <fosyx-table><table>
+    <caption>Gebruikers</caption>
+    <thead><tr><th scope="col">Naam</th><th scope="col">Rol</th></tr></thead>
+    <tbody><tr><td>Anna</td><td>admin</td></tr><tr class="sg-hover-row"><td>Bram (hover)</td><td>user</td></tr></tbody>
+  </table></fosyx-table>
+  </div>
+  <fosyx-empty class="sg-card"><h3>Nog geen gebruikers</h3><p>Voeg een gebruiker toe om te beginnen.</p></fosyx-empty>
+
+  <h3>Meldingen</h3>
+  <div class="sg-stack">
+    <fosyx-notice kind="info" role="status"><strong>Info</strong>Dit is een melding.</fosyx-notice>
+    <fosyx-notice kind="success" role="status"><strong>Gelukt</strong>Opgeslagen.</fosyx-notice>
+    <fosyx-notice kind="warning" role="status"><strong>Let op</strong>Controleer de gegevens.</fosyx-notice>
+    <fosyx-notice kind="error" role="alert"><strong>Fout</strong>Er ging iets mis.</fosyx-notice>
+  </div>
+</section>
+</main>
+</div>
+</body>
+</html>
